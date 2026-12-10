@@ -24,6 +24,10 @@ def book_tickets(*, user, event_id, tickets):
     >= 1 or exceeds the seats available.
     """
     event = get_event_or_404(event_id)
+    if event.seats_available == 0:
+        raise DomainError("INVALID_TICKET_COUNT", "Event is sold out.")
+    if event.has_started:
+        raise DomainError("EVENT_STARTED", "This event has already started.")
     if type(tickets) is not int or tickets < 1:
         raise DomainError("INVALID_TICKET_COUNT", "tickets must be an integer of at least 1.")
     if tickets > event.seats_available:
