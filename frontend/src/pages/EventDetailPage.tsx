@@ -67,6 +67,7 @@ export default function EventDetailPage() {
 
   const soldOut = event.is_sold_out || event.seats_available <= 0
   const started = event.has_started
+  const lowSeats = !soldOut && event.seats_available <= 10
   const bookable = event.is_bookable && !soldOut && !started
   const total =
     pendingCount === null
@@ -125,11 +126,25 @@ export default function EventDetailPage() {
               <span className="font-semibold text-primary">
                 {formatINR(event.ticket_price)}
               </span>
-              <span className="ml-3 text-sm font-medium text-teal">
-                {soldOut
-                  ? 'No seats left'
-                  : `${event.seats_available} seats left`}
-              </span>
+              {/* Seats state, mirroring EventCard: sold out is muted,
+                  ≤ 10 seats is amber, a started event is unbookable. */}
+              {started ? (
+                <span className="ml-3 text-sm font-medium text-muted">
+                  Event started
+                </span>
+              ) : soldOut ? (
+                <span className="ml-3 text-sm font-medium text-muted">
+                  No seats left
+                </span>
+              ) : lowSeats ? (
+                <span className="ml-3 text-sm font-medium text-amber">
+                  Only {event.seats_available} left
+                </span>
+              ) : (
+                <span className="ml-3 text-sm font-medium text-teal">
+                  {event.seats_available} seats left
+                </span>
+              )}
             </p>
             <p className="mt-1 text-sm text-muted">
               Event code {event.code} · {event.total_seats} total seats
