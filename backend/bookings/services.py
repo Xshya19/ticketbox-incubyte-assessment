@@ -1,17 +1,22 @@
 """Services for the bookings app: transactions and rules.
 
-NOTE (deliberately naive, plan commit #23): ``book_tickets`` below
-uses a plain read-then-write decrement with no row lock. That loses
-the race when two users book the last seat at once; the concurrency
-commit (#27) replaces it with ``select_for_update`` plus an atomic
-conditional decrement (§4.4). The naive version is kept visible in
-the history as the TDD baseline the concurrency test fails against.
+Concurrency (§4.4, three layers in ``book_tickets``):
+1. Row lock (primary) — ``select_for_update()`` inside
+   ``transaction.atomic()`` serialises concurrent bookings on the
+   same event, so the seats check always sees the truth.
+2. Atomic conditional decrement (belt) — a single
+   ``UPDATE ... WHERE seats_available >= n``; 0 rows updated means a
+   race loser, even if the lock were somehow bypassed.
+3. DB CHECK constraint (braces) — ``seats_available >= 0`` on the
+   model; even a bug in application code cannot persist a negative
+   seat count.
 """
 
-from django.db import transaction
+from django.db import models, transaction
 
 from bookings.models import Booking
 from core.exceptions import DomainError
+from events.models import Event
 from events.services import get_event_or_404
 
 
@@ -21,20 +26,31 @@ def book_tickets(*, user, event_id, tickets):
     Returns the created ``Booking`` with ``total_price`` snapshotted
     at booking time. Raises ``DomainError``: ``EVENT_NOT_FOUND`` (404),
     ``INVALID_TICKET_COUNT`` (400) when the count is not a real int
-    >= 1 or exceeds the seats available.
+    >= 1 or could never have succeeded (sold out / too few seats),
+    ``EVENT_STARTED`` (400), ``SEATS_UNAVAILABLE`` (400) for a
+    genuine race loser. Any failure rolls the transaction back, so
+    no seats move.
     """
+    # Pre-lock read: distinguishes a request that was always too big
+    # (INVALID_TICKET_COUNT) from a genuine race loser (below).
     event = get_event_or_404(event_id)
-    if event.seats_available == 0:
-        raise DomainError("INVALID_TICKET_COUNT", "Event is sold out.")
-    if event.has_started:
-        raise DomainError("EVENT_STARTED", "This event has already started.")
+    seats_before = event.seats_available
     if type(tickets) is not int or tickets < 1:
         raise DomainError("INVALID_TICKET_COUNT", "tickets must be an integer of at least 1.")
-    if tickets > event.seats_available:
-        raise DomainError("INVALID_TICKET_COUNT", f"Only {event.seats_available} seats available.")
+    if tickets > seats_before:
+        raise DomainError(
+            "INVALID_TICKET_COUNT",
+            "Event is sold out." if seats_before == 0 else f"Only {seats_before} seats available.",
+        )
     with transaction.atomic():
-        event.seats_available -= tickets
-        event.save(update_fields=["seats_available"])
+        event = Event.objects.select_for_update().get(pk=event_id)
+        if event.has_started:
+            raise DomainError("EVENT_STARTED", "This event has already started.")
+        updated = Event.objects.filter(pk=event.pk, seats_available__gte=tickets).update(
+            seats_available=models.F("seats_available") - tickets
+        )
+        if updated == 0:
+            raise DomainError("SEATS_UNAVAILABLE", "The requested seats are no longer available.")
         return Booking.objects.create(
             user=user,
             event=event,
