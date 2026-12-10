@@ -3,7 +3,27 @@ import { render, type RenderOptions } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { ToastProvider } from '../src/components/Toast'
-import type { EventItem } from '../src/api/events'
+import type { Booking, EventItem } from '../src/api/events'
+
+export function makeBooking(overrides: Partial<Booking> = {}): Booking {
+  return {
+    id: '22222222-2222-2222-2222-222222222222',
+    event: {
+      id: '11111111-1111-1111-1111-111111111111',
+      code: 'EVT-0001',
+      name: 'Rock Night Live',
+      venue: 'Town Hall, Bhuj',
+      date_time: '2026-12-20T13:30:00Z',
+    },
+    tickets: 2,
+    total_price: '3000.00',
+    status: 'confirmed',
+    booked_at: '2026-12-10T10:00:00Z',
+    cancelled_at: null,
+    can_cancel: true,
+    ...overrides,
+  }
+}
 
 export function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
   return {
