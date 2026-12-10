@@ -332,3 +332,103 @@ def test_refresh_rejects_missing_token_field(api_client):
     assert response.status_code == 400
     assert response.data["error"]["code"] == "VALIDATION_ERROR"
     assert "refresh" in response.data["error"]["details"]
+
+
+# --- Final fix wave: email case-insensitivity (B1) + duplicate race (B2) ---
+
+
+@pytest.mark.django_db
+def test_create_user_lowercases_full_email():
+    user = get_user_model().objects.create_user(
+        email="User@Example.COM", full_name="Case User", password="Passw0rd!"
+    )
+
+    assert user.email == "user@example.com"
+
+
+@pytest.mark.django_db
+def test_register_then_login_with_different_email_case(api_client):
+    response = register(api_client, email="User@Example.com")
+    assert response.status_code == 201
+
+    login = api_client.post(
+        LOGIN_URL, {"email": "user@example.com", "password": "Passw0rd!"}, format="json"
+    )
+
+    assert login.status_code == 200
+    assert login.data["user"]["email"] == "user@example.com"
+
+
+@pytest.mark.django_db
+def test_register_second_email_spelling_is_rejected(api_client):
+    assert register(api_client, email="User@Example.com").status_code == 201
+
+    response = register(api_client, email="user@example.com")
+
+    assert response.status_code == 400
+    assert response.data["error"]["code"] == "VALIDATION_ERROR"
+    assert "email" in response.data["error"]["details"]
+
+
+@pytest.mark.django_db
+def test_register_user_duplicate_raises_validation_error_not_500():
+    """Service-level B2 pin: the DB unique constraint is the backstop.
+
+    The serializer's UniqueValidator is only a pre-check, so calling
+    register_user directly bypasses it and genuinely exercises the
+    IntegrityError catch in the service: the second call must raise
+    DomainError VALIDATION_ERROR (400), never IntegrityError (500).
+    """
+    from accounts.services import register_user
+    from core.exceptions import DomainError
+
+    register_user(email="race@example.com", full_name="Race User", password="Passw0rd!")
+
+    with pytest.raises(DomainError) as exc_info:
+        register_user(
+            email="race@example.com", full_name="Race User", password="Passw0rd!"
+        )
+
+    assert exc_info.value.code == "VALIDATION_ERROR"
+    assert exc_info.value.status_code == 400
+    assert "email" in (exc_info.value.details or {})
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_duplicate_registration_loser_gets_400_not_500():
+    """API-level B2 pin: two simultaneous registrations, same email.
+
+    Both threads start behind one barrier; exactly one must win with
+    201 and the loser must get 400 VALIDATION_ERROR — never a 500.
+    """
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import connection
+    from rest_framework.test import APIClient
+
+    barrier = threading.Barrier(2)
+    payload = {
+        "email": "parallel@example.com",
+        "full_name": "Parallel User",
+        "password": "Passw0rd!",
+        "password2": "Passw0rd!",
+    }
+
+    def _register_one(_index):
+        connection.close()
+        try:
+            client = APIClient()
+            barrier.wait(timeout=30)
+            return client.post(REGISTER_URL, payload, format="json")
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(_register_one, [0, 1]))
+
+    statuses = sorted(response.status_code for response in responses)
+    assert statuses == [201, 400]
+    loser = next(r for r in responses if r.status_code == 400)
+    assert loser.data["error"]["code"] == "VALIDATION_ERROR"
+    assert "email" in loser.data["error"]["details"]
