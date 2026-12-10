@@ -3,7 +3,7 @@ export default function Skeleton({ count = 6 }: { count?: number }) {
   return (
     <div
       data-testid="event-grid-skeleton"
-      className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3"
+      className="grid grid-cols-1 gap-6 md:grid-cols-2 wide:grid-cols-3"
       aria-label="Loading events"
     >
       {Array.from({ length: count }).map((_, i) => (

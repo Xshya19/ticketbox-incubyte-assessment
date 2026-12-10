@@ -18,4 +18,11 @@
   --color-success: #15803d;
   --color-danger: #b42318;
   --color-focus: #1d4ed8;
+
+  /* The event grid switches to three columns at 1100px (§6.3). A named
+     breakpoint — not min-[1100px]: — because Tailwind sorts the
+     arbitrary variant before the named md: variant, so md:grid-cols-2
+     would win the cascade at 1100px. Written in rem so it also sorts
+     after md: (68.75rem) in Tailwind's breakpoint order. */
+  --breakpoint-wide: 68.75rem;
 }

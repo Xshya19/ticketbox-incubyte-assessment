@@ -66,7 +66,7 @@ describe('DashboardPage', () => {
     renderWithProviders(<DashboardPage />)
     await screen.findByText('Rock Night Live')
     const grid = screen.getByTestId('event-grid')
-    expect(grid.className).toContain('min-[1100px]:grid-cols-3')
+    expect(grid.className).toContain('wide:grid-cols-3')
     expect(grid.className).not.toContain('xl:grid-cols-3')
   })
 
@@ -74,7 +74,7 @@ describe('DashboardPage', () => {
     mockedListEvents.mockReturnValue(new Promise(() => {}))
     renderWithProviders(<DashboardPage />)
     const skeleton = screen.getByTestId('event-grid-skeleton')
-    expect(skeleton.className).toContain('min-[1100px]:grid-cols-3')
+    expect(skeleton.className).toContain('wide:grid-cols-3')
     expect(skeleton.className).not.toContain('xl:grid-cols-3')
   })
 })

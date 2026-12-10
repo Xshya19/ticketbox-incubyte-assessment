@@ -76,7 +76,10 @@ export default function DashboardPage() {
             <p className="mb-4 text-sm text-muted" aria-live="polite">
               {data.count} {data.count === 1 ? 'event' : 'events'}
             </p>
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+            <div
+              data-testid="event-grid"
+              className="grid grid-cols-1 gap-6 md:grid-cols-2 wide:grid-cols-3"
+            >
               {data.results.map((event) => (
                 <EventCard key={event.id} event={event} />
               ))}
