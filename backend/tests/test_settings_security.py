@@ -53,3 +53,9 @@ def test_production_with_secret_key_starts():
 def test_debug_without_secret_key_still_starts():
     result = _run_check({"DEBUG": "True", "SECRET_KEY": None})
     assert result.returncode == 0, result.stderr
+
+
+def test_production_with_whitespace_only_secret_key_fails_fast():
+    result = _run_check({"DEBUG": "False", "SECRET_KEY": " "})
+    assert result.returncode != 0
+    assert "SECRET_KEY" in result.stderr
