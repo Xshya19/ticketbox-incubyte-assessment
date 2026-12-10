@@ -170,7 +170,9 @@ urlpatterns = [path("boom", BoomView.as_view(), name="boom")]
 
 
 @pytest.mark.django_db
-@override_settings(ROOT_URLCONF="tests.test_error_envelope", DEBUG=False, ALLOWED_HOSTS=["testserver"])
+@override_settings(
+    ROOT_URLCONF="tests.test_error_envelope", DEBUG=False, ALLOWED_HOSTS=["testserver"]
+)
 def test_server_never_leaks_tracebacks(api_client):
     response = api_client.get("/boom")
 

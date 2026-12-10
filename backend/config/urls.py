@@ -10,6 +10,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 handler404 = "core.exceptions.page_not_found"
+handler500 = "core.exceptions.server_error"
 
 urlpatterns = [
     path("admin/", admin.site.urls),

@@ -84,7 +84,20 @@ def ticketbox_exception_handler(exc, context):
         return error_response(code, str(exc.detail), status=exc.status_code)
     if isinstance(exc, Http404):
         return error_response("NOT_FOUND", NOT_FOUND_MESSAGE, status=404)
+    if isinstance(exc, Exception):
+        # Anything unexpected: generic 500 envelope. Nothing from the
+        # exception itself (no traceback, no message) ever leaks.
+        return error_response("INTERNAL_ERROR", INTERNAL_ERROR_MESSAGE, status=500)
     return None
+
+
+def server_error(request, exception=None):
+    """Django handler500: unexpected errors outside DRF use the envelope
+    too (only fires with DEBUG=False)."""
+    return JsonResponse(
+        {"error": {"code": "INTERNAL_ERROR", "message": INTERNAL_ERROR_MESSAGE}},
+        status=500,
+    )
 
 
 def page_not_found(request, exception=None):
