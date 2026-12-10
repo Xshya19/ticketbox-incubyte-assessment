@@ -39,8 +39,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(false)
       return
     }
+    let parsedUser: AuthUser
+    try {
+      parsedUser = JSON.parse(storedUser) as AuthUser
+    } catch {
+      // A corrupt or stale stored user must not prevent the app from
+      // booting — drop the broken session and continue unauthenticated.
+      localStorage.removeItem(ACCESS_TOKEN_KEY)
+      localStorage.removeItem(REFRESH_TOKEN_KEY)
+      localStorage.removeItem(USER_KEY)
+      setIsLoading(false)
+      return
+    }
     let cancelled = false
-    setUser(JSON.parse(storedUser) as AuthUser)
+    setUser(parsedUser)
     refreshAuth(refresh)
       .then((res) => {
         if (!cancelled && res?.access) {
