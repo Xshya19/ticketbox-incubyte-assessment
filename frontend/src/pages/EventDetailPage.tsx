@@ -5,6 +5,7 @@ import { getEvent, getApiErrorMessage } from '../api/events'
 import { useBookTicket } from '../hooks/useBookTicket'
 import { useToast } from '../hooks/useToast'
 import ConfirmModal from '../components/ConfirmModal'
+import BookingConfirmation from '../components/BookingConfirmation'
 import TicketPicker from '../components/TicketPicker'
 import Skeleton from '../components/Skeleton'
 import {
@@ -18,6 +19,7 @@ export default function EventDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { showToast } = useToast()
   const [pendingCount, setPendingCount] = useState<number | null>(null)
+  const [confirmation, setConfirmation] = useState<string | null>(null)
   const bookTicket = useBookTicket()
 
   const {
@@ -83,6 +85,7 @@ export default function EventDetailPage() {
       {
         onSuccess: () => {
           setPendingCount(null)
+          setConfirmation(`Booked ${count} tickets for ${event.name}`)
           showToast(`Booked ${count} tickets for ${event.name}`)
         },
         onError: (err) => {
@@ -94,6 +97,7 @@ export default function EventDetailPage() {
 
   return (
     <main className="mx-auto max-w-[1200px] bg-paper px-6 py-8 font-sans text-ink">
+      {confirmation && <BookingConfirmation message={confirmation} />}
       <article className="rounded-xl border border-line bg-card p-6">
         <div className="flex flex-col gap-6 sm:flex-row">
           <div className="flex shrink-0 flex-row items-baseline gap-2 sm:w-[92px] sm:flex-col sm:items-center sm:justify-start sm:gap-0">

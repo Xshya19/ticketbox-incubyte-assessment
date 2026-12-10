@@ -109,8 +109,13 @@ describe('EventDetailPage', () => {
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
     await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    // The booking confirmation panel repeats the same message, so
+    // scope the toast assertion to the toast region.
+    const toastRegion = screen.getByTestId('toast-region')
     expect(
-      await screen.findByText(/booked 2 tickets for rock night live/i),
+      await within(toastRegion).findByText(
+        /booked 2 tickets for rock night live/i,
+      ),
     ).toBeInTheDocument()
     await waitFor(() =>
       expect(mockedGetEvent.mock.calls.length).toBeGreaterThan(1),
