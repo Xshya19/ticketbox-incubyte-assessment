@@ -159,3 +159,17 @@ def test_empty_queryset_out_of_range_page_returns_empty_page(api_client):
     # no ``page=`` parameter at all.
     assert response.data["previous"] is not None
     assert "page=" not in response.data["previous"]
+
+
+@pytest.mark.django_db
+def test_page_last_returns_the_last_page(api_client):
+    client = _user_client(api_client)
+    _seed_events(12)
+
+    response = client.get(EVENTS_URL, {"page": "last", "page_size": 10})
+
+    assert response.status_code == 200
+    assert response.data["count"] == 12
+    assert len(response.data["results"]) == 2
+    assert response.data["next"] is None
+    assert response.data["previous"] is not None

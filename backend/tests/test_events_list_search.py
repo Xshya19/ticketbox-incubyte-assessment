@@ -377,3 +377,51 @@ def test_detail_unknown_id_is_404(api_client):
 
     assert response.status_code == 404
     assert _error(response)["code"] == "EVENT_NOT_FOUND"
+
+
+# --- Final fix wave: unauthenticated 401 pins (B7) + date_to-alone (B9) ---
+
+
+@pytest.mark.django_db
+def test_unauthenticated_list_returns_401(api_client):
+    response = api_client.get(EVENTS_URL)
+
+    assert response.status_code == 401
+    assert _error(response)["code"] == "INVALID_TOKEN"
+
+
+@pytest.mark.django_db
+def test_unauthenticated_search_returns_401(api_client):
+    response = api_client.get(SEARCH_URL, {"q": "rock"})
+
+    assert response.status_code == 401
+    assert _error(response)["code"] == "INVALID_TOKEN"
+
+
+@pytest.mark.django_db
+def test_unauthenticated_detail_returns_401(api_client):
+    event = _make_event("DET-401", days=10)
+
+    response = api_client.get(f"{EVENTS_URL}/{event.id}")
+
+    assert response.status_code == 401
+    assert _error(response)["code"] == "INVALID_TOKEN"
+
+
+@pytest.mark.django_db
+def test_search_date_to_alone_returns_past_events(api_client):
+    """B9 pin (coordinator ruling): ANY date parameter lifts the
+    upcoming-only filter — date_to alone is enough. The Phase 2 ledger
+    ruling (only date_from lifts it) is overruled by plan A3 + §5.4
+    ("no date parameters → upcoming only"; "Search has no
+    upcoming-only filter"), and the code already implements the plan's
+    reading, so this test pins behaviour, it does not change it.
+    """
+    client = _user_client(api_client)
+    _seed_search_events()
+    date_to = (timezone.now() - timedelta(days=1)).date().isoformat()
+
+    response = client.get(SEARCH_URL, {"date_to": date_to})
+
+    assert response.status_code == 200
+    assert _search_codes(response) == ["SRCH-PAST"]

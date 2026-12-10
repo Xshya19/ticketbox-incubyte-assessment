@@ -320,3 +320,45 @@ def test_book_tickets_uses_shared_strict_integer_field():
 
     field = BookTicketsSerializer().fields["tickets"]
     assert type(field) is StrictIntegerField
+
+
+@pytest.mark.django_db
+def test_booking_rejects_boolean_tickets(api_client):
+    """B8 pin: a JSON boolean is not an integer (StrictIntegerField
+    rejects bool via `type(data) is int`), so it must fail with
+    INVALID_TICKET_COUNT, not book a seat."""
+    client, _user = _authed_client(api_client, "booker-bool@example.com")
+    event = _make_event(seats_available=5, total_seats=5)
+    url = f"/api/events/{event.id}/book"
+
+    response = client.post(url, {"tickets": True}, format="json")
+
+    assert response.status_code == 400
+    assert response.data["error"]["code"] == "INVALID_TICKET_COUNT"
+    event.refresh_from_db()
+    assert event.seats_available == 5
+
+
+@pytest.mark.django_db
+def test_book_tickets_locked_fetch_missing_event_is_404(api_client):
+    """B3 pin: the event is deleted between the pre-lock read and the
+    locked fetch. Unreachable via the API (the pre-lock read 404s
+    first), so the locked `get` is mocked to raise DoesNotExist — and
+    ONLY here is a mock acceptable, for exactly that reason. The
+    service must map it to 404 EVENT_NOT_FOUND, not a 500.
+    """
+    from unittest import mock
+
+    from bookings.services import book_tickets
+    from core.exceptions import DomainError
+
+    client, user = _authed_client(api_client, "booker-lock@example.com")
+    event = _make_event(seats_available=5, total_seats=5)
+
+    with mock.patch("bookings.services.Event") as mock_event:
+        mock_event.objects.select_for_update.return_value.get.side_effect = Event.DoesNotExist
+        with pytest.raises(DomainError) as exc_info:
+            book_tickets(user=user, event_id=event.id, tickets=1)
+
+    assert exc_info.value.code == "EVENT_NOT_FOUND"
+    assert exc_info.value.status_code == 404

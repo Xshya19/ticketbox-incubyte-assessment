@@ -167,3 +167,18 @@ def test_add_seats_uses_shared_strict_integer_field():
 
     field = AddSeatsSerializer().fields["seats"]
     assert type(field) is StrictIntegerField
+
+
+@pytest.mark.django_db
+def test_add_seats_rejects_boolean_seats(api_client):
+    """B8 pin: a JSON boolean is not an integer (StrictIntegerField
+    rejects bool), so it must fail with INVALID_SEAT_COUNT."""
+    client, _user = _authed_client(api_client, "admin-bool@example.com", role="admin")
+    event = _make_event(seats_available=10, total_seats=10)
+
+    response = client.post(f"/api/events/{event.id}/add-seats", {"seats": True}, format="json")
+
+    assert response.status_code == 400
+    assert response.data["error"]["code"] == "INVALID_SEAT_COUNT"
+    event.refresh_from_db()
+    assert event.seats_available == 10
