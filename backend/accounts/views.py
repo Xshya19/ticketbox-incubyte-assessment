@@ -1,8 +1,8 @@
 """Views for the accounts app.
 
 Views never touch the ORM: they validate input with a serializer, call a
-service, and render the response. Error bodies use the TicketBox envelope
-``{"code", "message", "details?"}``.
+service, and render the response. Error bodies use the shared TicketBox
+envelope (plan §5.4): ``{"error": {"code", "message", "details?"}}``.
 """
 
 from rest_framework.exceptions import AuthenticationFailed, ValidationError
@@ -15,20 +15,13 @@ from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 
 from accounts.serializers import LoginSerializer, RegisterSerializer, UserSerializer
 from accounts.services import authenticate_user, issue_tokens, register_user
+from core.exceptions import INVALID_TOKEN_MESSAGE, error_response
 
 INVALID_CREDENTIALS_MESSAGE = "Email or password is incorrect."
-INVALID_TOKEN_MESSAGE = "Token is invalid or expired."
 
 
 def _validation_error(serializer) -> Response:
-    return Response(
-        {
-            "code": "VALIDATION_ERROR",
-            "message": "Validation failed.",
-            "details": serializer.errors,
-        },
-        status=400,
-    )
+    return error_response("VALIDATION_ERROR", "Validation failed.", serializer.errors, status=400)
 
 
 class RegisterView(APIView):
@@ -72,13 +65,7 @@ class LoginView(APIView):
             password=serializer.validated_data["password"],
         )
         if user is None:
-            return Response(
-                {
-                    "code": "INVALID_CREDENTIALS",
-                    "message": INVALID_CREDENTIALS_MESSAGE,
-                },
-                status=400,
-            )
+            return error_response("INVALID_CREDENTIALS", INVALID_CREDENTIALS_MESSAGE, status=400)
         return Response({**issue_tokens(user), "user": UserSerializer(user).data})
 
 
@@ -98,10 +85,7 @@ class RefreshView(APIView):
             # tokens, TokenError for wrong-type tokens, and
             # AuthenticationFailed (InvalidToken) for the rest. All of
             # them are one contract error here: 401 INVALID_TOKEN.
-            return Response(
-                {"code": "INVALID_TOKEN", "message": INVALID_TOKEN_MESSAGE},
-                status=401,
-            )
+            return error_response("INVALID_TOKEN", INVALID_TOKEN_MESSAGE, status=401)
         except ValidationError:
             return _validation_error(serializer)
         return Response({"access": serializer.validated_data["access"]})

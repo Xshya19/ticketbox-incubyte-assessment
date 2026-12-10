@@ -107,8 +107,8 @@ def test_register_rejects_duplicate_email(api_client):
     response = register(api_client)
 
     assert response.status_code == 400
-    assert response.data["code"] == "VALIDATION_ERROR"
-    assert "email" in response.data["details"]
+    assert response.data["error"]["code"] == "VALIDATION_ERROR"
+    assert "email" in response.data["error"]["details"]
 
 
 @pytest.mark.django_db
@@ -116,8 +116,8 @@ def test_register_rejects_mismatched_passwords(api_client):
     response = register(api_client, password2="Different1!")
 
     assert response.status_code == 400
-    assert response.data["code"] == "VALIDATION_ERROR"
-    assert "password2" in response.data["details"]
+    assert response.data["error"]["code"] == "VALIDATION_ERROR"
+    assert "password2" in response.data["error"]["details"]
 
 
 @pytest.mark.django_db
@@ -125,8 +125,8 @@ def test_register_rejects_short_password(api_client):
     response = register(api_client, password="Pw1!", password2="Pw1!")
 
     assert response.status_code == 400
-    assert response.data["code"] == "VALIDATION_ERROR"
-    assert "password" in response.data["details"]
+    assert response.data["error"]["code"] == "VALIDATION_ERROR"
+    assert "password" in response.data["error"]["details"]
 
 
 @pytest.mark.django_db
@@ -134,8 +134,8 @@ def test_register_rejects_password_without_digit(api_client):
     response = register(api_client, password="Password!", password2="Password!")
 
     assert response.status_code == 400
-    assert response.data["code"] == "VALIDATION_ERROR"
-    assert "password" in response.data["details"]
+    assert response.data["error"]["code"] == "VALIDATION_ERROR"
+    assert "password" in response.data["error"]["details"]
 
 
 @pytest.mark.django_db
@@ -143,8 +143,8 @@ def test_register_rejects_invalid_email(api_client):
     response = register(api_client, email="not-an-email")
 
     assert response.status_code == 400
-    assert response.data["code"] == "VALIDATION_ERROR"
-    assert "email" in response.data["details"]
+    assert response.data["error"]["code"] == "VALIDATION_ERROR"
+    assert "email" in response.data["error"]["details"]
 
 
 @pytest.mark.django_db
@@ -182,8 +182,8 @@ def test_login_rejects_wrong_password(api_client):
     )
 
     assert response.status_code == 400
-    assert response.data["code"] == "INVALID_CREDENTIALS"
-    assert response.data["message"] == GENERIC_LOGIN_ERROR
+    assert response.data["error"]["code"] == "INVALID_CREDENTIALS"
+    assert response.data["error"]["message"] == GENERIC_LOGIN_ERROR
 
 
 @pytest.mark.django_db
@@ -193,8 +193,8 @@ def test_login_rejects_unknown_email(api_client):
     )
 
     assert response.status_code == 400
-    assert response.data["code"] == "INVALID_CREDENTIALS"
-    assert response.data["message"] == GENERIC_LOGIN_ERROR
+    assert response.data["error"]["code"] == "INVALID_CREDENTIALS"
+    assert response.data["error"]["message"] == GENERIC_LOGIN_ERROR
 
 
 @pytest.mark.django_db
@@ -208,8 +208,8 @@ def test_login_error_message_is_generic(api_client):
     )
 
     assert wrong_password.status_code == unknown_email.status_code == 400
-    assert wrong_password.data["message"] == unknown_email.data["message"]
-    assert wrong_password.data["code"] == unknown_email.data["code"]
+    assert wrong_password.data["error"]["message"] == unknown_email.data["error"]["message"]
+    assert wrong_password.data["error"]["code"] == unknown_email.data["error"]["code"]
 
 
 @pytest.mark.django_db
@@ -231,7 +231,7 @@ def test_refresh_rejects_invalid_token(api_client):
     response = api_client.post(REFRESH_URL, {"refresh": "not-a-token"}, format="json")
 
     assert response.status_code == 401
-    assert response.data["code"] == "INVALID_TOKEN"
+    assert response.data["error"]["code"] == "INVALID_TOKEN"
 
 
 @pytest.mark.django_db
@@ -321,8 +321,8 @@ def test_login_rejects_missing_password(api_client):
     response = api_client.post(LOGIN_URL, {"email": "aayush@example.com"}, format="json")
 
     assert response.status_code == 400
-    assert response.data["code"] == "VALIDATION_ERROR"
-    assert "password" in response.data["details"]
+    assert response.data["error"]["code"] == "VALIDATION_ERROR"
+    assert "password" in response.data["error"]["details"]
 
 
 @pytest.mark.django_db
@@ -330,5 +330,5 @@ def test_refresh_rejects_missing_token_field(api_client):
     response = api_client.post(REFRESH_URL, {}, format="json")
 
     assert response.status_code == 400
-    assert response.data["code"] == "VALIDATION_ERROR"
-    assert "refresh" in response.data["details"]
+    assert response.data["error"]["code"] == "VALIDATION_ERROR"
+    assert "refresh" in response.data["error"]["details"]

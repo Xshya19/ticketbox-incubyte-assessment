@@ -9,7 +9,10 @@ that do not exist yet.
 from django.contrib import admin
 from django.urls import include, path
 
+handler404 = "core.exceptions.page_not_found"
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/auth/", include("accounts.urls")),
+    path("api/events", include("events.urls")),
 ]

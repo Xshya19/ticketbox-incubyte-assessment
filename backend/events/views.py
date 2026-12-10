@@ -1,0 +1,37 @@
+"""Views for the events app.
+
+Views never touch the ORM: they validate input with a serializer, call
+a service, and render the response. Errors use the shared §5.4
+envelope via the custom exception handler. Actions land one commit at
+a time (plan #13–#21): create first, then list/retrieve, search,
+update/delete.
+"""
+
+from rest_framework import mixins, viewsets
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from core.permissions import IsAdminRole
+from events.serializers import EventSerializer
+from events.services import create_event
+
+
+class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
+    """Event endpoints. Admin-only writes; any authenticated role reads."""
+
+    serializer_class = EventSerializer
+    lookup_field = "id"
+    # UUID-only lookups: the literal /search/ action must never match
+    # the detail route as a lookup value.
+    lookup_value_regex = "[0-9a-f-]{36}"
+
+    def get_permissions(self):
+        if self.action in {"create", "update", "partial_update", "destroy"}:
+            return [IsAuthenticated(), IsAdminRole()]
+        return [IsAuthenticated()]
+
+    def create(self, request, *args, **kwargs):
+        serializer = EventSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        event = create_event(admin=request.user, **serializer.validated_data)
+        return Response(EventSerializer(event).data, status=201)
