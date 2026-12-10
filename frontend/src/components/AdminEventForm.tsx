@@ -24,7 +24,11 @@ const labelClass = 'mb-1 block text-sm font-medium'
 function toDateTimeLocal(iso: string): string {
   const d = new Date(iso)
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
+  // Local getters, not UTC ones: a `datetime-local` value is parsed back
+  // as local time on submit, so only local getters make the round-trip
+  // identity. UTC getters shifted the event by the UTC offset on every
+  // edit save (5.5 hours earlier in IST).
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 interface FormFields {
@@ -53,6 +57,9 @@ const EMPTY_FIELDS: FormFields = {
  * auto-uppercases and is validated live against `^[A-Z0-9-]{3,20}$`.
  * Field errors come from the API `details` map; the top-level message is
  * shown only when there are no field errors, so a message never appears twice.
+ * Required fields are also validated client-side before submit, so an empty
+ * date shows a field error instead of throwing and empty price/seats never
+ * submit as 0.
  */
 export default function AdminEventForm() {
   const { id } = useParams<{ id: string }>()
@@ -153,10 +160,42 @@ export default function AdminEventForm() {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (save.isPending) return
+    // Validate every required field client-side before building the
+    // payload: an empty date used to throw `RangeError` from
+    // `new Date('').toISOString()`, and empty price/seats silently
+    // submitted as 0.00 / 0 via `Number('')`.
+    const errors: Record<string, string> = {}
     if (!CODE_PATTERN.test(fields.code)) {
-      setFieldErrors({
-        code: 'Code must be 3–20 characters: uppercase letters, numbers and hyphens.',
-      })
+      errors.code =
+        'Code must be 3–20 characters: uppercase letters, numbers and hyphens.'
+    }
+    if (fields.name.trim() === '') {
+      errors.name = 'Event name is required.'
+    }
+    if (fields.venue.trim() === '') {
+      errors.venue = 'Venue is required.'
+    }
+    if (fields.dateTime.trim() === '') {
+      errors.date_time = 'Date and time is required.'
+    } else if (Number.isNaN(new Date(fields.dateTime).getTime())) {
+      errors.date_time = 'Enter a valid date and time.'
+    }
+    if (fields.price.trim() === '') {
+      errors.ticket_price = 'Ticket price is required.'
+    } else if (Number.isNaN(Number(fields.price)) || Number(fields.price) < 0) {
+      errors.ticket_price = 'Ticket price must be 0 or more.'
+    }
+    if (fields.seats.trim() === '') {
+      errors.seats_available = 'Seats available is required.'
+    } else if (
+      !Number.isInteger(Number(fields.seats)) ||
+      Number(fields.seats) < 0
+    ) {
+      errors.seats_available =
+        'Seats available must be a whole number of 0 or more.'
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
       setGeneralError(null)
       return
     }

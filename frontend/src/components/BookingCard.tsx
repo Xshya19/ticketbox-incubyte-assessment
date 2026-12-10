@@ -34,14 +34,15 @@ export default function BookingCard({ booking, onCancel }: BookingCardProps) {
           {cancelled ? 'Cancelled' : 'Confirmed'}
         </span>
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-        <p className="text-sm text-muted">
-          {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
-          {' · '}
-          <span className="font-semibold text-ink">
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
+        <div>
+          <p className="text-sm text-muted">
+            {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
+          </p>
+          <p className="mt-0.5 text-sm font-semibold text-ink">
             {formatINR(booking.total_price)}
-          </span>
-        </p>
+          </p>
+        </div>
         {booking.can_cancel && (
           <button
             type="button"

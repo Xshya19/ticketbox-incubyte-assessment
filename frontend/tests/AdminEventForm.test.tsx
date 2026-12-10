@@ -133,8 +133,13 @@ describe('AdminEventForm', () => {
       expect.objectContaining({
         code: 'EVT-0001',
         name: 'Rock Night Live Edited',
-        date_time: '2026-12-20T13:30:00Z',
       }),
+    )
+    // Same instant as the fetched event: `toISOString()` renders the
+    // milliseconds (…T13:30:00.000Z), so compare parsed times, not strings.
+    const submitted = mockedUpdateEvent.mock.calls[0][1]
+    expect(new Date(submitted.date_time).getTime()).toBe(
+      new Date(makeEvent().date_time).getTime(),
     )
   })
 
