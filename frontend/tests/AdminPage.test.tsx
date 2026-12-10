@@ -1,0 +1,132 @@
+import { describe, expect, it, vi } from 'vitest'
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router-dom'
+import AdminRoute from '../src/components/AdminRoute'
+import AdminPage from '../src/pages/AdminPage'
+import { makeEvent, renderWithProviders } from './test-utils'
+import type { AuthContextValue } from '../src/auth/context'
+
+vi.mock('../src/hooks/useAuth', () => ({
+  useAuth: vi.fn(),
+}))
+
+vi.mock('../src/api/events', () => ({
+  listEvents: vi.fn(),
+  deleteEvent: vi.fn(),
+  addSeats: vi.fn(),
+}))
+
+import { useAuth } from '../src/hooks/useAuth'
+import { deleteEvent, listEvents } from '../src/api/events'
+
+const mockedUseAuth = vi.mocked(useAuth)
+const mockedListEvents = vi.mocked(listEvents)
+const mockedDeleteEvent = vi.mocked(deleteEvent)
+
+function authValue(role: 'admin' | 'user'): AuthContextValue {
+  return {
+    user: {
+      id: '99999999-9999-9999-9999-999999999999',
+      email: role === 'admin' ? 'admin@ticketbox.dev' : 'user@ticketbox.dev',
+      full_name: role === 'admin' ? 'Admin User' : 'Regular User',
+      role,
+    },
+    isAuthenticated: true,
+    isLoading: false,
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+  }
+}
+
+function pagedResults(results: ReturnType<typeof makeEvent>[], count = 1) {
+  return { count, next: null, previous: null, results }
+}
+
+describe('AdminPage', () => {
+  it('redirects a non-admin to the dashboard with a toast', async () => {
+    mockedUseAuth.mockReturnValue(authValue('user'))
+    renderWithProviders(
+      <Routes>
+        <Route path="/" element={<p>Home page</p>} />
+        <Route
+          path="/admin"
+          element={
+            <AdminRoute>
+              <AdminPage />
+            </AdminRoute>
+          }
+        />
+      </Routes>,
+      { route: '/admin' },
+    )
+    expect(await screen.findByText('Home page')).toBeInTheDocument()
+    expect(await screen.findByText('Admins only')).toBeInTheDocument()
+  })
+
+  it('renders the events table for an admin', async () => {
+    mockedUseAuth.mockReturnValue(authValue('admin'))
+    mockedListEvents.mockResolvedValue(
+      pagedResults(
+        [
+          makeEvent(),
+          makeEvent({
+            id: '55555555-5555-5555-5555-555555555555',
+            code: 'EVT-0002',
+            name: 'Jazz Evening',
+            seats_available: 10,
+            total_seats: 50,
+          }),
+        ],
+        2,
+      ),
+    )
+    renderWithProviders(
+      <AdminRoute>
+        <AdminPage />
+      </AdminRoute>,
+      { route: '/admin' },
+    )
+    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
+    expect(screen.getByText('Jazz Evening')).toBeInTheDocument()
+    expect(screen.getByText('EVT-0001')).toBeInTheDocument()
+    expect(screen.getByText('42/100')).toBeInTheDocument()
+    expect(screen.getByText('10/50')).toBeInTheDocument()
+  })
+
+  it('shows the API message verbatim when delete is blocked', async () => {
+    const user = userEvent.setup()
+    mockedUseAuth.mockReturnValue(authValue('admin'))
+    mockedListEvents.mockResolvedValue(pagedResults([makeEvent()]))
+    mockedDeleteEvent.mockRejectedValue({
+      response: {
+        data: {
+          error: {
+            code: 'HAS_CONFIRMED_BOOKINGS',
+            message:
+              'This event has confirmed bookings and cannot be deleted.',
+          },
+        },
+      },
+    })
+    renderWithProviders(
+      <AdminRoute>
+        <AdminPage />
+      </AdminRoute>,
+      { route: '/admin' },
+    )
+    await screen.findByText('Rock Night Live')
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(
+      await screen.findByText(/delete this event/i),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete event' }))
+    expect(mockedDeleteEvent).toHaveBeenCalledWith(makeEvent().id)
+    expect(
+      await screen.findByText(
+        'This event has confirmed bookings and cannot be deleted.',
+      ),
+    ).toBeInTheDocument()
+  })
+})
