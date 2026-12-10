@@ -1,15 +1,29 @@
 import { useState } from 'react'
 import { useEvents } from '../hooks/useEvents'
+import { useSearch } from '../hooks/useSearch'
+import { hasActiveFilters } from '../api/events'
 import EventCard from '../components/EventCard'
 import EmptyState from '../components/EmptyState'
 import Pagination from '../components/Pagination'
+import SearchFilters from '../components/SearchFilters'
 import Skeleton from '../components/Skeleton'
 
 const PAGE_SIZE = 10
 
 export default function DashboardPage() {
   const [page, setPage] = useState(1)
-  const { data, isLoading, isError, refetch } = useEvents({}, page)
+  const { appliedFilters, applyFilters, clearFilters } = useSearch()
+  const { data, isLoading, isError, refetch } = useEvents(appliedFilters, page)
+  const searching = hasActiveFilters(appliedFilters)
+
+  const handleSearch = (filters: Parameters<typeof applyFilters>[0]) => {
+    setPage(1)
+    applyFilters(filters)
+  }
+  const handleClear = () => {
+    setPage(1)
+    clearFilters()
+  }
 
   return (
     <main className="mx-auto max-w-[1200px] bg-paper px-6 py-8 font-sans text-ink">
@@ -19,6 +33,10 @@ export default function DashboardPage() {
       <p className="mt-1 text-sm text-muted">
         Find something worth going to.
       </p>
+
+      <div className="mt-6">
+        <SearchFilters onSearch={handleSearch} onClear={handleClear} />
+      </div>
 
       <div className="mt-6">
         {isLoading ? (
@@ -40,10 +58,19 @@ export default function DashboardPage() {
             </button>
           </div>
         ) : !data || data.results.length === 0 ? (
-          <EmptyState
-            title="No events yet"
-            message="There are no upcoming events right now. Check back soon."
-          />
+          searching ? (
+            <EmptyState
+              title="No events match your search"
+              message="No events match your search. Try widening the dates or clearing the price filter."
+              actionLabel="Clear filters"
+              onAction={handleClear}
+            />
+          ) : (
+            <EmptyState
+              title="No events yet"
+              message="There are no upcoming events right now. Check back soon."
+            />
+          )
         ) : (
           <>
             <p className="mb-4 text-sm text-muted" aria-live="polite">
