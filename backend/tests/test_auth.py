@@ -267,3 +267,13 @@ def test_expired_access_token_is_rejected(api_client):
 def test_jwt_lifetimes_are_60_minutes_and_7_days():
     assert settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"] == timedelta(minutes=60)
     assert settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"] == timedelta(days=7)
+
+
+@pytest.mark.django_db
+def test_register_ignores_role_field(api_client):
+    response = register(api_client, role="admin")
+
+    assert response.status_code == 201
+    assert response.data["user"]["role"] == "user"
+    user = get_user_model().objects.get(email="aayush@example.com")
+    assert user.role == "user"
