@@ -10,7 +10,8 @@ interface EventCardProps {
 /**
  * Ticket-stub event card: a 92px date block on the left, a dashed
  * perforation, and the event content on the right. On mobile the stub
- * stacks with the date as a row.
+ * stacks with the date as a row. A sold-out card shows the ribbon
+ * stacked above the category badge so the two never overlap.
  */
 export default function EventCard({ event, onBook }: EventCardProps) {
   const navigate = useNavigate()
@@ -40,11 +41,6 @@ export default function EventCard({ event, onBook }: EventCardProps) {
       aria-label={event.name}
       className="relative flex flex-col overflow-hidden rounded-xl border border-line bg-card text-ink shadow-sm sm:flex-row"
     >
-      {soldOut && !started && (
-        <span className="absolute right-3 top-3 z-10 rounded-full bg-danger px-3 py-1 text-xs font-semibold text-white">
-          Sold out
-        </span>
-      )}
       {/* Date stub */}
       <div className="flex shrink-0 flex-row items-baseline gap-2 border-b border-dashed border-line px-5 py-4 sm:w-[92px] sm:flex-col sm:items-center sm:justify-center sm:gap-0 sm:border-b-0 sm:border-r sm:px-0">
         <span className="font-display text-4xl font-extrabold leading-none tracking-tight">
@@ -60,8 +56,15 @@ export default function EventCard({ event, onBook }: EventCardProps) {
           <h2 className="font-display text-xl font-bold leading-snug">
             {event.name}
           </h2>
-          <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-muted">
-            {event.category}
+          <span className="flex shrink-0 flex-col items-end gap-1">
+            {soldOut && !started && (
+              <span className="rounded-full bg-danger px-3 py-1 text-xs font-semibold text-white">
+                Sold out
+              </span>
+            )}
+            <span className="rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-muted">
+              {event.category}
+            </span>
           </span>
         </div>
         <p className="text-sm text-muted">{event.venue}</p>
