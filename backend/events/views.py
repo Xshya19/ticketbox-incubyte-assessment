@@ -12,6 +12,9 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from bookings.serializers import BookingSerializer, BookTicketsSerializer
+from bookings.services import book_tickets
+from core.exceptions import DomainError
 from core.permissions import IsAdminRole
 from events.filters import EventSearchSerializer
 from events.serializers import EventSerializer
@@ -72,3 +75,19 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
         event = get_event_or_404(self.kwargs["id"])
         delete_event(event)
         return Response(status=204)
+
+    @action(detail=True, methods=["post"], url_path="book")
+    def book(self, request, *args, **kwargs):
+        serializer = BookTicketsSerializer(data=request.data)
+        if not serializer.is_valid():
+            raise DomainError(
+                "INVALID_TICKET_COUNT",
+                "tickets must be an integer of at least 1.",
+                details=serializer.errors,
+            )
+        booking = book_tickets(
+            user=request.user,
+            event_id=self.kwargs["id"],
+            tickets=serializer.validated_data["tickets"],
+        )
+        return Response(BookingSerializer(booking).data, status=201)

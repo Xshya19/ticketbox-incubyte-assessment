@@ -52,7 +52,9 @@ def test_event_is_sold_out_property():
 
 @pytest.mark.django_db
 def test_event_has_started_property():
-    assert _make_event(code="PAST25", date_time=timezone.now() - timedelta(days=1)).has_started is True
+    assert (
+        _make_event(code="PAST25", date_time=timezone.now() - timedelta(days=1)).has_started is True
+    )
     assert _make_event(code="FUT25").has_started is False
 
 
@@ -64,15 +66,11 @@ def test_booking_can_cancel_property():
         email="model@example.com", full_name="Test User", password="testpass123"
     )
     event = _make_event()
-    booking = Booking.objects.create(
-        user=user, event=event, tickets=2, total_price="3000.00"
-    )
+    booking = Booking.objects.create(user=user, event=event, tickets=2, total_price="3000.00")
     assert booking.can_cancel is True
     booking.status = Booking.Status.CANCELLED
     assert booking.can_cancel is False
-    past_event = _make_event(
-        code="PAST26", date_time=timezone.now() - timedelta(days=1)
-    )
+    past_event = _make_event(code="PAST26", date_time=timezone.now() - timedelta(days=1))
     past_booking = Booking.objects.create(
         user=user, event=past_event, tickets=1, total_price="1500.00"
     )

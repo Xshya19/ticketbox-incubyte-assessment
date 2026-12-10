@@ -78,7 +78,9 @@ def test_booking_returns_201_with_booking_shape(api_client):
     assert data["event"]["code"] == "ROCK25"
     assert data["event"]["name"] == "Rock Night Live"
     assert data["event"]["venue"] == "Town Hall, Bhuj"
-    assert datetime.fromisoformat(data["event"]["date_time"].replace("Z", "+00:00")) == event.date_time
+    assert (
+        datetime.fromisoformat(data["event"]["date_time"].replace("Z", "+00:00")) == event.date_time
+    )
     assert data["tickets"] == 2
     assert data["total_price"] == "3000.00"
     assert data["status"] == "confirmed"
