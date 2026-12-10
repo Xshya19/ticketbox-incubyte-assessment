@@ -334,14 +334,7 @@ test('QA E15: cancel a booking, then re-book the freed seats', async ({
   }
 })
 
-// FIXME (backend bug, out of scope for Phase 6 — the brief forbids
-// backend behaviour changes here): DRF's default paginator answers 404
-// `Invalid page` for an out-of-range page, but plan §9 E28 requires
-// 200 with empty `results` and the correct `count`. Verified by curl:
-// GET /api/events?page=200 → 404 {"code":"NOT_FOUND","message":
-// "Invalid page."}. Parked until the backend paginator is fixed; the
-// check below is the exact assertion that must pass then.
-test.fixme(
+test(
   'QA E28: pagination beyond the last page returns empty results with the correct count',
   async ({ request }) => {
   const token = await adminToken(request)
