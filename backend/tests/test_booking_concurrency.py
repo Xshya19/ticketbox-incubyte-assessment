@@ -46,19 +46,28 @@ def _make_event(code="RACE25", seats_available=5, total_seats=5):
 
 
 def _book_one(args):
-    """Worker: book 1 ticket as one user. Returns (status, error code)."""
+    """Worker: book 1 ticket as one user. Returns (status, error code).
+
+    The connection is closed in a ``finally``: without it each thread
+    leaves its PostgreSQL session open and pytest-django cannot drop
+    the test database at teardown (``database is being accessed by
+    other users`` warning).
+    """
     token, event_id, barrier = args
     connection.close()
-    client = APIClient()
-    client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
-    barrier.wait(timeout=30)
-    response = client.post(f"/api/events/{event_id}/book", {"tickets": 1}, format="json")
-    code = None
-    if isinstance(response.data, dict):
-        error = response.data.get("error")
-        if isinstance(error, dict):
-            code = error.get("code")
-    return response.status_code, code
+    try:
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        barrier.wait(timeout=30)
+        response = client.post(f"/api/events/{event_id}/book", {"tickets": 1}, format="json")
+        code = None
+        if isinstance(response.data, dict):
+            error = response.data.get("error")
+            if isinstance(error, dict):
+                code = error.get("code")
+        return response.status_code, code
+    finally:
+        connection.close()
 
 
 def _run_parallel_bookings(event, count=10):
@@ -108,25 +117,32 @@ def test_parallel_bookings_create_exactly_five_booking_rows():
 
 
 def _create_duplicate_event(args):
-    """Worker: create an event with code DUEL25 as an admin."""
+    """Worker: create an event with code DUEL25 as an admin.
+
+    The connection is closed in a ``finally`` (see ``_book_one``):
+    without it the thread's PostgreSQL session leaks past teardown.
+    """
     token, barrier = args
     connection.close()
-    client = APIClient()
-    client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
-    barrier.wait(timeout=30)
-    return client.post(
-        "/api/events",
-        {
-            "code": "DUEL25",
-            "name": "Duel Night",
-            "venue": "Town Hall, Bhuj",
-            "category": "concert",
-            "date_time": (timezone.now() + timedelta(days=30)).isoformat(),
-            "ticket_price": "1500.00",
-            "seats_available": 100,
-        },
-        format="json",
-    )
+    try:
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        barrier.wait(timeout=30)
+        return client.post(
+            "/api/events",
+            {
+                "code": "DUEL25",
+                "name": "Duel Night",
+                "venue": "Town Hall, Bhuj",
+                "category": "concert",
+                "date_time": (timezone.now() + timedelta(days=30)).isoformat(),
+                "ticket_price": "1500.00",
+                "seats_available": 100,
+            },
+            format="json",
+        )
+    finally:
+        connection.close()
 
 
 @pytest.mark.django_db(transaction=True)
