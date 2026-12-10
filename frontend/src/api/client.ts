@@ -29,6 +29,31 @@ function redirectToLogin() {
   }
 }
 
+/**
+ * The in-flight refresh, shared by every request that hits a 401 at
+ * the same time — concurrent 401s wait on one refresh instead of each
+ * triggering their own. Reset once the refresh settles.
+ */
+let inFlightRefresh: Promise<string> | null = null
+
+function refreshAccessToken(): Promise<string> {
+  if (inFlightRefresh) return inFlightRefresh
+  const refresh = localStorage.getItem(REFRESH_TOKEN_KEY)
+  if (!refresh) {
+    return Promise.reject(new Error('No refresh token'))
+  }
+  inFlightRefresh = apiClient
+    .post<{ access: string }>('/auth/refresh', { refresh })
+    .then(({ data }) => {
+      localStorage.setItem(ACCESS_TOKEN_KEY, data.access)
+      return data.access
+    })
+    .finally(() => {
+      inFlightRefresh = null
+    })
+  return inFlightRefresh
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -36,31 +61,28 @@ apiClient.interceptors.response.use(
       | (typeof error.config & { _retry?: boolean })
       | undefined
     const url = String(original?.url ?? '')
-    // On 401, try ONE refresh with the refresh token and retry the
-    // original request once. The refresh request itself never retries.
-    if (
-      error.response?.status === 401 &&
-      original &&
-      !original._retry &&
-      !url.includes('/auth/refresh')
-    ) {
-      original._retry = true
-      const refresh = localStorage.getItem(REFRESH_TOKEN_KEY)
-      if (refresh) {
-        try {
-          const { data } = await apiClient.post<{ access: string }>(
-            '/auth/refresh',
-            { refresh },
-          )
-          localStorage.setItem(ACCESS_TOKEN_KEY, data.access)
-          return await apiClient(original)
-        } catch {
-          // Refresh failed — fall through to clearing + redirect.
-        }
-      }
+    if (error.response?.status !== 401 || !original) {
+      return Promise.reject(error)
+    }
+    // A 401 that will not be retried — the refresh request itself, or
+    // a request that already retried once — means the session is stale:
+    // clear it and send the user to /login.
+    if (url.includes('/auth/refresh') || original._retry) {
       clearAuthStorage()
       redirectToLogin()
+      return Promise.reject(error)
     }
-    return Promise.reject(error)
+    // On 401, try ONE refresh with the refresh token and retry the
+    // original request once. The retried request runs through this
+    // interceptor again, so a second 401 lands in the branch above.
+    original._retry = true
+    try {
+      await refreshAccessToken()
+    } catch (refreshError) {
+      clearAuthStorage()
+      redirectToLogin()
+      return Promise.reject(refreshError)
+    }
+    return apiClient(original)
   },
 )
