@@ -8,12 +8,13 @@ never SQLite. Each thread builds its own APIClient and token.
 """
 
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -183,3 +184,92 @@ def test_parallel_bookings_leave_no_open_database_sessions():
         )
         (other_sessions,) = cursor.fetchone()
     assert other_sessions == 0
+
+
+def _hold_uncommitted_event(code, ready):
+    """Holder thread: insert an event but keep the transaction open.
+
+    The row stays invisible to other connections (read committed)
+    until this thread commits, so a concurrent service call passes
+    its pre-check and then blocks on the unique index — the only
+    mock-free way to reach the ``IntegrityError`` backstops in
+    ``events/services.py`` deterministically.
+    """
+    connection.close()
+    try:
+        with transaction.atomic():
+            Event.objects.create(
+                code=code,
+                name="Held Event",
+                venue="Town Hall, Bhuj",
+                category="concert",
+                date_time=timezone.now() + timedelta(days=30),
+                ticket_price="1500.00",
+                seats_available=10,
+                total_seats=10,
+            )
+            ready.set()
+            # Give the main thread time to reach its INSERT/UPDATE
+            # and block on this row before the commit releases it.
+            time.sleep(2)
+    finally:
+        connection.close()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_create_event_backstop_hit_by_concurrent_uncommitted_duplicate():
+    """Pin: the create-event IntegrityError backstop (services.py:68-70).
+
+    The API duplicate-code test only reaches the backstop when both
+    threads happen to pass the pre-check first, so its coverage is
+    run-to-run flaky. Holding the duplicate row uncommitted forces
+    the backstop every run, mock-free.
+    """
+    from core.exceptions import DomainError
+    from events.services import create_event
+
+    admin = _make_user("backstop-admin@example.com", role="admin")
+    ready = threading.Event()
+    holder = threading.Thread(target=_hold_uncommitted_event, args=("BACKSTOP25", ready))
+    holder.start()
+    assert ready.wait(timeout=10)
+
+    with pytest.raises(DomainError) as excinfo:
+        create_event(
+            admin=admin,
+            code="BACKSTOP25",
+            name="Backstop Night",
+            venue="Town Hall, Bhuj",
+            category="concert",
+            date_time=timezone.now() + timedelta(days=30),
+            ticket_price="1500.00",
+            seats_available=10,
+        )
+    assert excinfo.value.code == "EVENT_CODE_EXISTS"
+    holder.join(timeout=10)
+    assert Event.objects.filter(code="BACKSTOP25").count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_update_event_backstop_hit_by_concurrent_uncommitted_duplicate():
+    """Pin: the update-event IntegrityError backstop (services.py:160-161).
+
+    Same uncommitted-row trick as the create backstop: the pre-check
+    cannot see the holder's row, so ``update_event`` proceeds to
+    ``save()`` and the unique constraint fires instead.
+    """
+    from core.exceptions import DomainError
+    from events.services import update_event
+
+    event = _make_event(code="UPD25")
+    ready = threading.Event()
+    holder = threading.Thread(target=_hold_uncommitted_event, args=("UPD26", ready))
+    holder.start()
+    assert ready.wait(timeout=10)
+
+    with pytest.raises(DomainError) as excinfo:
+        update_event(event, code="UPD26")
+    assert excinfo.value.code == "EVENT_CODE_EXISTS"
+    holder.join(timeout=10)
+    event.refresh_from_db()
+    assert event.code == "UPD25"
