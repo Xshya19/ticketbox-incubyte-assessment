@@ -18,14 +18,37 @@ class StandardResultsSetPagination(PageNumberPagination):
     page_size_query_param = "page_size"
     max_page_size = 50
 
+    def get_page_number(self, request, paginator):
+        # DRF's default coerces a present-but-empty ``?page=`` to page 1
+        # (``query_params.get(...) or 1``), so ``super()`` never raises
+        # for it and the ``paginate_queryset`` fallback below is never
+        # reached. Read the raw value instead: only a *missing* param
+        # defaults to page 1; an empty string flows into
+        # ``paginator.page()``, which raises ``InvalidPage`` and becomes
+        # DRF's 404, exactly like ``page=abc``.
+        page_number = request.query_params.get(self.page_query_param)
+        if page_number is None:
+            return 1
+        if page_number in self.last_page_strings:
+            return paginator.num_pages
+        return page_number
+
     def paginate_queryset(self, queryset, request, view=None):
         try:
             return super().paginate_queryset(queryset, request, view)
         except NotFound as exc:
-            page_number = request.query_params.get(self.page_query_param) or 1
+            # Read the raw value without an ``or 1`` fallback: an empty
+            # ``?page=`` is falsy and would otherwise be coerced to page
+            # 1, returning 200 with empty results for a request DRF
+            # would 404. A missing param cannot reach this branch (the
+            # ``super()`` call above would not have raised), so a missing
+            # or unparseable value re-raises.
+            page_number = request.query_params.get(self.page_query_param)
+            if page_number is None:
+                raise exc
             try:
                 page_number = int(page_number)
-            except (TypeError, ValueError):
+            except ValueError:
                 raise exc
             if page_number < 1:
                 raise exc
