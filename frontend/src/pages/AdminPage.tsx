@@ -24,8 +24,11 @@ export default function AdminPage() {
   const navigate = useNavigate()
   const [deleting, setDeleting] = useState<EventItem | null>(null)
 
+  // The key is distinct from the dashboard's ['events', filters, page]:
+  // this fetch asks for page_size 50 and must not share the dashboard's
+  // 10-per-page cache entry (same key would serve the dashboard page).
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['events', {}, 1],
+    queryKey: ['events', 'admin'],
     queryFn: () => listEvents(1, ADMIN_PAGE_SIZE),
     staleTime: 30_000,
   })
@@ -38,8 +41,11 @@ export default function AdminPage() {
       showToast(`Deleted event ${event.name}`)
     },
     onError: (err) => {
-      // The API message is shown verbatim (e.g. the confirmed-bookings
-      // block), so the admin sees exactly why the delete was refused.
+      // Close the modal: the toast below carries the verdict, and a
+      // retry cannot succeed while the bookings still exist. The API
+      // message is shown verbatim (e.g. the confirmed-bookings block),
+      // so the admin sees exactly why the delete was refused.
+      setDeleting(null)
       showToast(getApiErrorMessage(err), 'error')
     },
   })

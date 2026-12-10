@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createEvent,
   getEvent,
@@ -58,6 +58,7 @@ export default function AdminEventForm() {
   const { id } = useParams<{ id: string }>()
   const isEdit = Boolean(id)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { showToast } = useToast()
   const [fields, setFields] = useState<FormFields>(EMPTY_FIELDS)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -92,6 +93,9 @@ export default function AdminEventForm() {
     mutationFn: (payload) =>
       isEdit && id ? updateEvent(id, payload) : createEvent(payload),
     onSuccess: (_data, payload) => {
+      // Refresh every event list (dashboard + admin table) so the new or
+      // edited event shows up without waiting for the 30 s staleTime.
+      void queryClient.invalidateQueries({ queryKey: ['events'] })
       showToast(
         isEdit
           ? `Updated event ${payload.name}`

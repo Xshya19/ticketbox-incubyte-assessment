@@ -37,7 +37,6 @@ export default function AddSeatsControl({ event }: { event: EventItem }) {
       <input
         id={`add-seats-${event.id}`}
         type="number"
-        min={1}
         step={1}
         value={seats}
         onChange={(e) => setSeats(e.target.value)}
