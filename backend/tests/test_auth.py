@@ -5,7 +5,6 @@ test database. The only clock manipulation is issuing a real JWT whose
 lifetime is already negative, in `test_expired_access_token_is_rejected`.
 """
 
-import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
 

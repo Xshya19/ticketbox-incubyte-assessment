@@ -67,6 +67,8 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
+AUTH_USER_MODEL = "accounts.CustomUser"
+
 DATABASES = {
     "default": dj_database_url.config(
         default="postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox",
