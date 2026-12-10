@@ -6,6 +6,8 @@ categories, including one sold-out event, one starting in 2 hours and
 one past event (which the list endpoint hides).
 """
 
+from collections import Counter
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
@@ -41,7 +43,14 @@ def test_seed_creates_admin_and_twelve_events(api_client, seed_env):
     }
     assert Event.objects.filter(seats_available=0).count() == 1
     assert Event.objects.filter(date_time__lt=timezone.now()).count() == 1
-    soon = Event.objects.get(code="SOON26")
+    assert Counter(Event.objects.values_list("category", flat=True)) == {
+        "theatre": 3,
+        "concert": 3,
+        "sports": 2,
+        "conference": 2,
+        "other": 2,
+    }
+    soon = Event.objects.get(code="TB-2026-002")
     assert (soon.date_time - timezone.now()).total_seconds() < 3 * 3600
 
 
@@ -93,6 +102,6 @@ def test_seed_past_event_is_hidden_from_list(api_client, seed_env):
 
     assert response.status_code == 200
     codes = [event["code"] for event in response.data["results"]]
-    assert "PAST26" not in codes
-    assert "SOON26" in codes
-    assert "SOLD26" in codes
+    assert "TB-2026-001" not in codes
+    assert "TB-2026-002" in codes
+    assert "TB-2026-004" in codes
