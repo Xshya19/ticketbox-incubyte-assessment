@@ -278,3 +278,32 @@ def test_booking_stores_user_event_tickets_status_and_time(api_client):
     assert booking.total_price == event.ticket_price * 2
     assert booking.status == "confirmed"
     assert booking.booked_at is not None
+
+
+@pytest.mark.django_db
+def test_booking_past_event_fails(api_client):
+    client, _user = _authed_client(api_client, "booker16@example.com")
+    event = _make_event(days=-1, seats_available=5, total_seats=5)
+    url = f"/api/events/{event.id}/book"
+
+    response = client.post(url, {"tickets": 1}, format="json")
+
+    assert response.status_code == 400
+    assert response.data["error"]["code"] == "EVENT_STARTED"
+    event.refresh_from_db()
+    assert event.seats_available == 5
+
+
+@pytest.mark.django_db
+def test_booking_sold_out_event_fails(api_client):
+    client, _user = _authed_client(api_client, "booker17@example.com")
+    event = _make_event(seats_available=0, total_seats=0)
+    url = f"/api/events/{event.id}/book"
+
+    response = client.post(url, {"tickets": 1}, format="json")
+
+    assert response.status_code == 400
+    assert response.data["error"]["code"] == "INVALID_TICKET_COUNT"
+    assert "sold out" in response.data["error"]["message"].lower()
+    event.refresh_from_db()
+    assert event.seats_available == 0
