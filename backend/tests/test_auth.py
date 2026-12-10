@@ -277,3 +277,58 @@ def test_register_ignores_role_field(api_client):
     assert response.data["user"]["role"] == "user"
     user = get_user_model().objects.get(email="aayush@example.com")
     assert user.role == "user"
+
+
+@pytest.mark.django_db
+def test_create_user_requires_email():
+    with pytest.raises(ValueError, match="email address"):
+        get_user_model().objects.create_user(email="", password="Passw0rd!")
+
+
+@pytest.mark.django_db
+def test_create_superuser_is_staff_superuser_and_admin():
+    user = get_user_model().objects.create_superuser(
+        email="admin@example.com", full_name="Admin", password="Passw0rd!"
+    )
+
+    assert user.is_staff and user.is_superuser
+    assert user.role == "admin"
+
+
+@pytest.mark.django_db
+def test_create_superuser_rejects_non_staff():
+    with pytest.raises(ValueError, match="is_staff=True"):
+        get_user_model().objects.create_superuser(
+            email="admin@example.com", password="Passw0rd!", is_staff=False
+        )
+
+
+@pytest.mark.django_db
+def test_create_superuser_rejects_non_superuser():
+    with pytest.raises(ValueError, match="is_superuser=True"):
+        get_user_model().objects.create_superuser(
+            email="admin@example.com", password="Passw0rd!", is_superuser=False
+        )
+
+
+@pytest.mark.django_db
+def test_user_str_is_email():
+    assert str(_user()) == "aayush@example.com"
+
+
+@pytest.mark.django_db
+def test_login_rejects_missing_password(api_client):
+    response = api_client.post(LOGIN_URL, {"email": "aayush@example.com"}, format="json")
+
+    assert response.status_code == 400
+    assert response.data["code"] == "VALIDATION_ERROR"
+    assert "password" in response.data["details"]
+
+
+@pytest.mark.django_db
+def test_refresh_rejects_missing_token_field(api_client):
+    response = api_client.post(REFRESH_URL, {}, format="json")
+
+    assert response.status_code == 400
+    assert response.data["code"] == "VALIDATION_ERROR"
+    assert "refresh" in response.data["details"]

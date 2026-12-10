@@ -21,6 +21,19 @@ def authenticate_user(*, email: str, password: str) -> CustomUser | None:
     return user if isinstance(user, CustomUser) else None
 
 
+def promote_to_admin(*, email: str) -> CustomUser:
+    """Grant the admin role to an existing user.
+
+    This and the dev seed are the only ways to become an admin (plan A1).
+    Raises CustomUser.DoesNotExist when no user has the email. Only the
+    app role is changed; Django admin-site access (`is_staff`) is not.
+    """
+    user = CustomUser.objects.get(email=email)
+    user.role = CustomUser.Role.ADMIN
+    user.save(update_fields=["role"])
+    return user
+
+
 def register_user(*, email: str, full_name: str, password: str) -> CustomUser:
     """Create a user with a hashed password. Role always defaults to `user`."""
     with transaction.atomic():
