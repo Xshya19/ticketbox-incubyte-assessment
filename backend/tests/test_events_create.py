@@ -19,7 +19,7 @@ def _events():
     """Event manager, imported lazily: the model lands in commit #14."""
     from events.models import Event
 
-    return _events()
+    return Event.objects
 
 
 def _make_user(email="admin@example.com", role="admin"):
@@ -75,9 +75,9 @@ def test_admin_can_create_event(api_client):
     assert response.data["has_started"] is False
     assert response.data["is_bookable"] is True
     assert response.data["date_time"].endswith("Z")
-    assert datetime.fromisoformat(
-        response.data["date_time"].replace("Z", "+00:00")
-    ) > timezone.now()
+    assert (
+        datetime.fromisoformat(response.data["date_time"].replace("Z", "+00:00")) > timezone.now()
+    )
     assert response.data["created_at"]
     assert response.data["id"]
     assert _events().filter(code="ROCK25").exists()
@@ -122,9 +122,7 @@ def test_create_rejects_duplicate_code_case_insensitive(api_client):
     client, _ = _authed_client(api_client)
     assert client.post(EVENTS_URL, _payload(), format="json").status_code == 201
 
-    response = client.post(
-        EVENTS_URL, _payload(code="rock25", name="Another Night"), format="json"
-    )
+    response = client.post(EVENTS_URL, _payload(code="rock25", name="Another Night"), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "EVENT_CODE_EXISTS"
