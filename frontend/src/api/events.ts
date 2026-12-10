@@ -93,6 +93,48 @@ export async function bookEvent(
   return data
 }
 
+export interface EventInput {
+  code: string
+  name: string
+  venue: string
+  category: string
+  date_time: string
+  ticket_price: string
+  seats_available: number
+}
+
+/** Create an event (admin). `total_seats` starts equal to `seats_available`. */
+export async function createEvent(payload: EventInput): Promise<EventItem> {
+  const { data } = await apiClient.post<EventItem>('/events', payload)
+  return data
+}
+
+/** Full update of an event (admin); `code` may change but must stay unique. */
+export async function updateEvent(
+  id: string,
+  payload: EventInput,
+): Promise<EventItem> {
+  const { data } = await apiClient.put<EventItem>(`/events/${id}`, payload)
+  return data
+}
+
+/** Delete an event (admin); fails with 400 when it has confirmed bookings. */
+export async function deleteEvent(id: string): Promise<void> {
+  await apiClient.delete(`/events/${id}`)
+}
+
+/** Add seats to an event (admin); both seat counts grow. */
+export async function addSeats(
+  id: string,
+  seats: number,
+): Promise<EventItem> {
+  const { data } = await apiClient.post<EventItem>(
+    `/events/${id}/add-seats`,
+    { seats },
+  )
+  return data
+}
+
 /** Read the human-readable message out of the §5.4 error envelope. */
 export function getApiErrorMessage(error: unknown): string {
   if (

@@ -1,0 +1,349 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import {
+  createEvent,
+  getEvent,
+  updateEvent,
+  type EventInput,
+  type EventItem,
+} from '../api/events'
+import { parseApiError } from '../utils/formErrors'
+import { useToast } from '../hooks/useToast'
+import Skeleton from './Skeleton'
+
+const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'other']
+
+const CODE_PATTERN = /^[A-Z0-9-]{3,20}$/
+
+const inputClass =
+  'w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+
+const labelClass = 'mb-1 block text-sm font-medium'
+
+function toDateTimeLocal(iso: string): string {
+  const d = new Date(iso)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
+}
+
+interface FormFields {
+  code: string
+  name: string
+  venue: string
+  category: string
+  dateTime: string
+  price: string
+  seats: string
+}
+
+const EMPTY_FIELDS: FormFields = {
+  code: '',
+  name: '',
+  venue: '',
+  category: 'concert',
+  dateTime: '',
+  price: '',
+  seats: '',
+}
+
+/**
+ * Create / edit event form. Edit mode is driven by the `:id` route param:
+ * the form pre-fills from the event and submits a full PUT. The code field
+ * auto-uppercases and is validated live against `^[A-Z0-9-]{3,20}$`.
+ * Field errors come from the API `details` map; the top-level message is
+ * shown only when there are no field errors, so a message never appears twice.
+ */
+export default function AdminEventForm() {
+  const { id } = useParams<{ id: string }>()
+  const isEdit = Boolean(id)
+  const navigate = useNavigate()
+  const { showToast } = useToast()
+  const [fields, setFields] = useState<FormFields>(EMPTY_FIELDS)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [generalError, setGeneralError] = useState<string | null>(null)
+
+  const {
+    data: event,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ['event', id],
+    queryFn: () => getEvent(id ?? ''),
+    staleTime: 30_000,
+    enabled: isEdit,
+  })
+
+  useEffect(() => {
+    if (!event) return
+    setFields({
+      code: event.code,
+      name: event.name,
+      venue: event.venue,
+      category: event.category,
+      dateTime: toDateTimeLocal(event.date_time),
+      price: event.ticket_price,
+      seats: String(event.seats_available),
+    })
+  }, [event])
+
+  const save = useMutation<EventItem, Error, EventInput>({
+    mutationFn: (payload) =>
+      isEdit && id ? updateEvent(id, payload) : createEvent(payload),
+    onSuccess: (_data, payload) => {
+      showToast(
+        isEdit
+          ? `Updated event ${payload.name}`
+          : `Created event ${payload.name}`,
+      )
+      navigate('/admin')
+    },
+    onError: (err) => {
+      const parsed = parseApiError(err)
+      if (Object.keys(parsed.fields).length > 0) {
+        setFieldErrors(parsed.fields)
+        setGeneralError(null)
+      } else {
+        setFieldErrors({})
+        setGeneralError(parsed.message)
+      }
+    },
+  })
+
+  if (isEdit && isLoading) {
+    return (
+      <main className="mx-auto max-w-[720px] bg-paper px-6 py-8 font-sans text-ink">
+        <Skeleton count={1} />
+      </main>
+    )
+  }
+
+  if (isEdit && (isError || !event)) {
+    return (
+      <main className="mx-auto max-w-[720px] bg-paper px-6 py-8 font-sans text-ink">
+        <p className="font-display text-xl font-bold">
+          Couldn&apos;t load this event.
+        </p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          Retry
+        </button>
+      </main>
+    )
+  }
+
+  const codeValid = fields.code === '' || CODE_PATTERN.test(fields.code)
+
+  const set =
+    (key: keyof FormFields) =>
+    (
+      e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+    ) => {
+      setFields((prev) => ({ ...prev, [key]: e.target.value }))
+    }
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (save.isPending) return
+    if (!CODE_PATTERN.test(fields.code)) {
+      setFieldErrors({
+        code: 'Code must be 3–20 characters: uppercase letters, numbers and hyphens.',
+      })
+      setGeneralError(null)
+      return
+    }
+    setFieldErrors({})
+    setGeneralError(null)
+    save.mutate({
+      code: fields.code,
+      name: fields.name,
+      venue: fields.venue,
+      category: fields.category,
+      date_time: new Date(fields.dateTime).toISOString(),
+      ticket_price: Number(fields.price).toFixed(2),
+      seats_available: Number(fields.seats),
+    })
+  }
+
+  const fieldError = (key: string) =>
+    fieldErrors[key] ? (
+      <p role="alert" className="mt-1 text-xs font-medium text-danger">
+        {fieldErrors[key]}
+      </p>
+    ) : null
+
+  return (
+    <main className="mx-auto max-w-[720px] bg-paper px-6 py-8 font-sans text-ink">
+      <h1 className="font-display text-3xl font-extrabold tracking-tight">
+        {isEdit ? 'Edit event' : 'Add event'}
+      </h1>
+      <p className="mt-1 text-sm text-muted">
+        {isEdit
+          ? `Editing ${event?.name ?? ''}.`
+          : 'Create a new event for sale.'}
+      </p>
+
+      <form
+        onSubmit={submit}
+        className="mt-6 flex flex-col gap-5 rounded-xl border border-line bg-card p-6"
+      >
+        {generalError && (
+          <p role="alert" className="text-sm font-medium text-danger">
+            {generalError}
+          </p>
+        )}
+
+        <div>
+          <label htmlFor="event-code" className={labelClass}>
+            Event code
+          </label>
+          <input
+            id="event-code"
+            type="text"
+            value={fields.code}
+            onChange={(e) =>
+              setFields((prev) => ({
+                ...prev,
+                code: e.target.value.toUpperCase(),
+              }))
+            }
+            className={inputClass}
+            aria-describedby="event-code-hint"
+            aria-invalid={!codeValid}
+          />
+          {codeValid ? (
+            <p id="event-code-hint" className="mt-1 text-xs text-muted">
+              3–20 characters: uppercase letters, numbers and hyphens.
+            </p>
+          ) : (
+            <p role="alert" className="mt-1 text-xs font-medium text-danger">
+              Code must be 3–20 characters: uppercase letters, numbers and
+              hyphens.
+            </p>
+          )}
+          {fieldError('code')}
+        </div>
+
+        <div>
+          <label htmlFor="event-name" className={labelClass}>
+            Event name
+          </label>
+          <input
+            id="event-name"
+            type="text"
+            value={fields.name}
+            onChange={set('name')}
+            className={inputClass}
+          />
+          {fieldError('name')}
+        </div>
+
+        <div>
+          <label htmlFor="event-venue" className={labelClass}>
+            Venue
+          </label>
+          <input
+            id="event-venue"
+            type="text"
+            value={fields.venue}
+            onChange={set('venue')}
+            className={inputClass}
+          />
+          {fieldError('venue')}
+        </div>
+
+        <div>
+          <label htmlFor="event-category" className={labelClass}>
+            Category
+          </label>
+          <select
+            id="event-category"
+            value={fields.category}
+            onChange={set('category')}
+            className={inputClass}
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          {fieldError('category')}
+        </div>
+
+        <div>
+          <label htmlFor="event-date-time" className={labelClass}>
+            Date and time
+          </label>
+          <input
+            id="event-date-time"
+            type="datetime-local"
+            value={fields.dateTime}
+            onChange={set('dateTime')}
+            className={inputClass}
+          />
+          {fieldError('date_time')}
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="event-price" className={labelClass}>
+              Ticket price (₹)
+            </label>
+            <input
+              id="event-price"
+              type="number"
+              min={0}
+              step="0.01"
+              value={fields.price}
+              onChange={set('price')}
+              className={inputClass}
+            />
+            {fieldError('ticket_price')}
+          </div>
+
+          <div>
+            <label htmlFor="event-seats" className={labelClass}>
+              Seats available
+            </label>
+            <input
+              id="event-seats"
+              type="number"
+              min={0}
+              step={1}
+              value={fields.seats}
+              onChange={set('seats')}
+              className={inputClass}
+            />
+            {fieldError('seats_available')}
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('/admin')}
+            className="rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={save.isPending}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {save.isPending
+              ? 'Saving…'
+              : isEdit
+                ? 'Save changes'
+                : 'Create event'}
+          </button>
+        </div>
+      </form>
+    </main>
+  )
+}

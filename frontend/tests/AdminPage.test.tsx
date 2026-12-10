@@ -11,11 +11,18 @@ vi.mock('../src/hooks/useAuth', () => ({
   useAuth: vi.fn(),
 }))
 
-vi.mock('../src/api/events', () => ({
-  listEvents: vi.fn(),
-  deleteEvent: vi.fn(),
-  addSeats: vi.fn(),
-}))
+vi.mock('../src/api/events', async (importOriginal) => {
+  // Keep the real pure helpers (e.g. getApiErrorMessage, used for the
+  // delete-blocked toast); only the network functions are stubbed.
+  const actual =
+    await importOriginal<typeof import('../src/api/events')>()
+  return {
+    ...actual,
+    listEvents: vi.fn(),
+    deleteEvent: vi.fn(),
+    addSeats: vi.fn(),
+  }
+})
 
 import { useAuth } from '../src/hooks/useAuth'
 import { deleteEvent, listEvents } from '../src/api/events'

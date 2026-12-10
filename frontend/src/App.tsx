@@ -3,7 +3,10 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './hooks/useAuth'
 import { ToastProvider } from './components/Toast'
+import AdminRoute from './components/AdminRoute'
+import AdminEventForm from './components/AdminEventForm'
 import ProtectedRoute from './components/ProtectedRoute'
+import AdminPage from './pages/AdminPage'
 import DashboardPage from './pages/DashboardPage'
 import EventDetailPage from './pages/EventDetailPage'
 import LoginPage from './pages/LoginPage'
@@ -91,6 +94,30 @@ function App() {
                     <ProtectedRoute>
                       <MyBookingsPage />
                     </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin"
+                  element={
+                    <AdminRoute>
+                      <AdminPage />
+                    </AdminRoute>
+                  }
+                />
+                <Route
+                  path="/admin/events/new"
+                  element={
+                    <AdminRoute>
+                      <AdminEventForm />
+                    </AdminRoute>
+                  }
+                />
+                <Route
+                  path="/admin/events/:id/edit"
+                  element={
+                    <AdminRoute>
+                      <AdminEventForm />
+                    </AdminRoute>
                   }
                 />
                 <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,0 +1,61 @@
+import { useState, type FormEvent } from 'react'
+import { useAddSeats } from '../hooks/useAddSeats'
+import type { EventItem } from '../api/events'
+
+const inputClass =
+  'w-20 rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+
+/**
+ * Inline add-seats control for one admin table row: a number input plus
+ * an "Add seats" button. Validates an integer ≥ 1 client-side; on success
+ * the row refreshes via the `['events']` invalidation in useAddSeats.
+ */
+export default function AddSeatsControl({ event }: { event: EventItem }) {
+  const [seats, setSeats] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const addSeats = useAddSeats()
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const n = Number(seats)
+    if (seats.trim() === '' || !Number.isInteger(n) || n < 1) {
+      setError('Enter a whole number of 1 or more.')
+      return
+    }
+    setError(null)
+    addSeats.mutate(
+      { eventId: event.id, seats: n, eventName: event.name },
+      { onSuccess: () => setSeats('') },
+    )
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
+      <label htmlFor={`add-seats-${event.id}`} className="sr-only">
+        Seats to add for {event.name}
+      </label>
+      <input
+        id={`add-seats-${event.id}`}
+        type="number"
+        min={1}
+        step={1}
+        value={seats}
+        onChange={(e) => setSeats(e.target.value)}
+        placeholder="Seats"
+        className={inputClass}
+      />
+      <button
+        type="submit"
+        disabled={addSeats.isPending}
+        className="rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Add seats
+      </button>
+      {error && (
+        <p role="alert" className="w-full text-xs font-medium text-danger">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
