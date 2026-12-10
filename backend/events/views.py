@@ -13,7 +13,7 @@ from rest_framework.response import Response
 
 from core.permissions import IsAdminRole
 from events.serializers import EventSerializer
-from events.services import create_event
+from events.services import create_event, get_event_or_404, list_upcoming_events
 
 
 class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
@@ -35,3 +35,12 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
         event = create_event(admin=request.user, **serializer.validated_data)
         return Response(EventSerializer(event).data, status=201)
+
+    def list(self, request, *args, **kwargs):
+        page = self.paginate_queryset(list_upcoming_events())
+        serializer = EventSerializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
+
+    def retrieve(self, request, *args, **kwargs):
+        event = get_event_or_404(self.kwargs["id"])
+        return Response(EventSerializer(event).data)

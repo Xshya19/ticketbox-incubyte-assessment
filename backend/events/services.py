@@ -6,6 +6,7 @@ representation. Everything here is a plain function over the model.
 
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -68,4 +69,24 @@ def create_event(
             "EVENT_CODE_EXISTS",
             DUPLICATE_CODE_MESSAGE.format(code=code),
             details={"code": [DUPLICATE_CODE_DETAIL]},
+        ) from None
+
+
+def list_upcoming_events():
+    """Queryset of upcoming events only, ``date_time`` ascending (BR-9).
+
+    Sold-out events are included; the list shows them as sold out.
+    """
+    return Event.objects.filter(date_time__gte=timezone.now()).order_by("date_time")
+
+
+def get_event_or_404(event_id):
+    """Return the event, or raise ``DomainError`` EVENT_NOT_FOUND (404)."""
+    try:
+        return Event.objects.get(id=event_id)
+    except (Event.DoesNotExist, ValueError, DjangoValidationError):
+        raise DomainError(
+            "EVENT_NOT_FOUND",
+            f"Event with id '{event_id}' does not exist.",
+            status=404,
         ) from None

@@ -14,5 +14,5 @@ handler404 = "core.exceptions.page_not_found"
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/auth/", include("accounts.urls")),
-    path("api/events", include("events.urls")),
+    path("api/", include("events.urls")),
 ]

@@ -10,6 +10,6 @@ from rest_framework.routers import SimpleRouter
 from events.views import EventViewSet
 
 router = SimpleRouter(trailing_slash=False)
-router.register("", EventViewSet, basename="event")
+router.register("events", EventViewSet, basename="event")
 
 urlpatterns = router.urls
