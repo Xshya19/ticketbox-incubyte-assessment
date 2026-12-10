@@ -1,0 +1,76 @@
+# TicketBox CI: backend (Django + PostgreSQL 16) and frontend (React + Vite).
+# Runs on every push and pull request. No remote exists yet, so these jobs
+# have not run on GitHub Actions — see the Phase 0 report for details.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ticketbox
+          POSTGRES_PASSWORD: ticketbox_dev
+          POSTGRES_DB: ticketbox
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready -U ticketbox -d ticketbox
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r backend/requirements-dev.txt
+      - name: No-SQLite guard
+        run: |
+          if grep -ri sqlite backend/config/settings.py; then
+            echo "ERROR: sqlite reference found in backend/config/settings.py" >&2
+            exit 1
+          fi
+      - name: Lint
+        working-directory: backend
+        run: ruff check .
+      - name: Check formatting
+        working-directory: backend
+        run: ruff format --check .
+      - name: Type-check
+        working-directory: backend
+        run: mypy
+      - name: Test with coverage gate
+        working-directory: backend
+        run: pytest --cov-fail-under=90
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+      - name: Test
+        working-directory: frontend
+        run: npm test
+      - name: Build
+        working-directory: frontend
+        run: npm run build
