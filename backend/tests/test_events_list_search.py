@@ -50,6 +50,227 @@ def _error(response):
     return response.data["error"]
 
 
+SEARCH_URL = "/api/events/search"
+
+
+def _seed_search_events():
+    _make_event(
+        "SRCH-ROCK", days=10, name="Rock Night Live", ticket_price="1500.00"
+    )
+    _make_event(
+        "SRCH-JAZZ",
+        days=20,
+        name="Jazz Evening",
+        venue="Riverfront Hall",
+        ticket_price="800.00",
+    )
+    _make_event(
+        "SRCH-TECH",
+        days=30,
+        name="Tech Conference 2026",
+        venue="Convention Centre",
+        category="conference",
+        ticket_price="2500.00",
+    )
+    _make_event(
+        "SRCH-FOOT",
+        days=40,
+        name="Football Derby",
+        venue="City Stadium",
+        category="sports",
+        ticket_price="300.00",
+    )
+    _make_event(
+        "SRCH-PAST",
+        days=-5,
+        name="Old Rock Festival",
+        ticket_price="500.00",
+    )
+
+
+def _search_codes(response):
+    return [event["code"] for event in response.data["results"]]
+
+
+@pytest.mark.django_db
+def test_search_by_name_substring(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(SEARCH_URL, {"q": "night"})
+
+    assert response.status_code == 200
+    assert _search_codes(response) == ["SRCH-ROCK"]
+
+
+@pytest.mark.django_db
+def test_search_by_venue_substring(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(SEARCH_URL, {"venue": "riverfront"})
+
+    assert response.status_code == 200
+    assert _search_codes(response) == ["SRCH-JAZZ"]
+
+
+@pytest.mark.django_db
+def test_search_q_is_case_insensitive(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(SEARCH_URL, {"q": "ROCK"})
+
+    assert response.status_code == 200
+    assert _search_codes(response) == ["SRCH-ROCK"]
+
+
+@pytest.mark.django_db
+def test_search_by_category(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(SEARCH_URL, {"category": "concert"})
+
+    assert response.status_code == 200
+    assert _search_codes(response) == ["SRCH-ROCK", "SRCH-JAZZ"]
+
+
+@pytest.mark.django_db
+def test_search_by_date_range(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+    date_from = (timezone.now() + timedelta(days=10)).date().isoformat()
+    date_to = (timezone.now() + timedelta(days=20)).date().isoformat()
+
+    response = client.get(SEARCH_URL, {"date_from": date_from, "date_to": date_to})
+
+    assert response.status_code == 200
+    assert _search_codes(response) == ["SRCH-ROCK", "SRCH-JAZZ"]
+
+
+@pytest.mark.django_db
+def test_search_by_price_range(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(SEARCH_URL, {"min_price": "1500", "max_price": "1500"})
+
+    assert response.status_code == 200
+    assert _search_codes(response) == ["SRCH-ROCK"]
+
+
+@pytest.mark.django_db
+def test_search_combines_filters_with_and(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(
+        SEARCH_URL, {"q": "rock", "category": "concert", "min_price": "1000"}
+    )
+
+    assert response.status_code == 200
+    assert _search_codes(response) == ["SRCH-ROCK"]
+
+
+@pytest.mark.django_db
+def test_search_rejects_date_from_after_date_to(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+    date_from = (timezone.now() + timedelta(days=20)).date().isoformat()
+    date_to = (timezone.now() + timedelta(days=10)).date().isoformat()
+
+    response = client.get(SEARCH_URL, {"date_from": date_from, "date_to": date_to})
+
+    assert response.status_code == 400
+    assert _error(response)["code"] == "INVALID_DATE"
+
+
+@pytest.mark.django_db
+def test_search_rejects_min_price_above_max_price(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(SEARCH_URL, {"min_price": "2000", "max_price": "1000"})
+
+    assert response.status_code == 400
+    assert _error(response)["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.django_db
+def test_search_rejects_bad_date_format(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(SEARCH_URL, {"date_from": "2026-13-40"})
+
+    assert response.status_code == 400
+    assert _error(response)["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.django_db
+def test_search_rejects_unknown_category(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(SEARCH_URL, {"category": "opera"})
+
+    assert response.status_code == 400
+    assert _error(response)["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.django_db
+def test_search_rejects_non_numeric_price(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(SEARCH_URL, {"min_price": "cheap"})
+
+    assert response.status_code == 400
+    assert _error(response)["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.django_db
+def test_search_with_no_params_returns_upcoming_only(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(SEARCH_URL)
+
+    assert response.status_code == 200
+    assert _search_codes(response) == [
+        "SRCH-ROCK",
+        "SRCH-JAZZ",
+        "SRCH-TECH",
+        "SRCH-FOOT",
+    ]
+
+
+@pytest.mark.django_db
+def test_search_can_return_past_events_when_range_covers_them(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+    date_from = (timezone.now() - timedelta(days=10)).date().isoformat()
+    date_to = (timezone.now() - timedelta(days=1)).date().isoformat()
+
+    response = client.get(SEARCH_URL, {"date_from": date_from, "date_to": date_to})
+
+    assert response.status_code == 200
+    assert _search_codes(response) == ["SRCH-PAST"]
+
+
+@pytest.mark.django_db
+def test_search_empty_result_returns_empty_list_not_error(api_client):
+    client = _user_client(api_client)
+    _seed_search_events()
+
+    response = client.get(SEARCH_URL, {"q": "zzzz-no-such-event"})
+
+    assert response.status_code == 200
+    assert response.data["count"] == 0
+    assert response.data["results"] == []
+
+
 @pytest.mark.django_db
 def test_list_returns_only_upcoming_events(api_client):
     client = _user_client(api_client)
