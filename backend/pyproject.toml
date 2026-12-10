@@ -9,3 +9,7 @@ select = ["E", "F", "I", "UP", "W"]
 python_version = "3.12"
 ignore_missing_imports = true
 files = ["config", "core", "accounts", "events", "bookings"]
+plugins = ["mypy_django_plugin.main"]
+
+[tool.django-stubs]
+django_settings_module = "config.settings"
