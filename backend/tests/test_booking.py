@@ -307,3 +307,16 @@ def test_booking_sold_out_event_fails(api_client):
     assert "sold out" in response.data["error"]["message"].lower()
     event.refresh_from_db()
     assert event.seats_available == 0
+
+
+def test_book_tickets_uses_shared_strict_integer_field():
+    """Pin: the tickets field is the single shared StrictIntegerField.
+
+    The strict-int rule must have one home (``core.serializers``) so a
+    future bool/float edge-case fix cannot land in one app only.
+    """
+    from bookings.serializers import BookTicketsSerializer
+    from core.serializers import StrictIntegerField
+
+    field = BookTicketsSerializer().fields["tickets"]
+    assert type(field) is StrictIntegerField

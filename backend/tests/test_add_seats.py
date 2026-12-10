@@ -154,3 +154,16 @@ def test_add_seats_allows_booking_after_sold_out(api_client):
     assert response.status_code == 201
     event.refresh_from_db()
     assert event.seats_available == 4
+
+
+def test_add_seats_uses_shared_strict_integer_field():
+    """Pin: the seats field is the single shared StrictIntegerField.
+
+    Same rule as the booking tickets field (see test_booking.py): one
+    home in ``core.serializers``, not a per-app copy.
+    """
+    from core.serializers import StrictIntegerField
+    from events.serializers import AddSeatsSerializer
+
+    field = AddSeatsSerializer().fields["seats"]
+    assert type(field) is StrictIntegerField
