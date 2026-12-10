@@ -201,3 +201,94 @@ describe('AdminEventForm', () => {
     expect(mockedCreateEvent).not.toHaveBeenCalled()
   })
 })
+
+describe('AdminEventForm final fix wave', () => {
+  it('preserves non-zero seconds on a rename-only edit save', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(
+      makeEvent({ date_time: '2026-12-20T13:30:45Z' }),
+    )
+    mockedUpdateEvent.mockResolvedValue({
+      ...makeEvent({ date_time: '2026-12-20T13:30:45Z' }),
+      name: 'Rock Night Live Edited',
+    })
+    renderWithProviders(
+      <Routes>
+        <Route
+          path="/admin/events/:id/edit"
+          element={<AdminEventForm />}
+        />
+        <Route path="/admin" element={<p>Admin page</p>} />
+      </Routes>,
+      { route: `/admin/events/${makeEvent().id}/edit` },
+    )
+    const dateInput = (await screen.findByLabelText(
+      /date and time/i,
+    )) as HTMLInputElement
+    // 13:30:45 UTC is 19:00:45 in Asia/Kolkata; the input must keep
+    // the seconds, or a rename-only save silently shifts the event.
+    expect(dateInput.value).toBe('2026-12-20T19:00:45')
+    await user.clear(screen.getByLabelText(/event name/i))
+    await user.type(
+      screen.getByLabelText(/event name/i),
+      'Rock Night Live Edited',
+    )
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+    await waitFor(() => expect(mockedUpdateEvent).toHaveBeenCalled())
+    const submitted = mockedUpdateEvent.mock.calls[0][1]
+    expect(new Date(submitted.date_time).getTime()).toBe(
+      new Date('2026-12-20T13:30:45Z').getTime(),
+    )
+  })
+
+  it('keeps typed edits when a background refetch changes the event', async () => {
+    // Render with our own QueryClient so the test can simulate a
+    // background refetch by writing fresh event data into the cache
+    // (exactly what a window-focus refetch does).
+    const { QueryClient, QueryClientProvider } = await import(
+      '@tanstack/react-query'
+    )
+    const { render } = await import('@testing-library/react')
+    const { MemoryRouter } = await import('react-router-dom')
+    const { ToastProvider } = await import('../src/components/Toast')
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter
+          initialEntries={[`/admin/events/${makeEvent().id}/edit`]}
+        >
+          <ToastProvider>
+            <Routes>
+              <Route
+                path="/admin/events/:id/edit"
+                element={<AdminEventForm />}
+              />
+              <Route path="/admin" element={<p>Admin page</p>} />
+            </Routes>
+          </ToastProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByLabelText(/date and time/i)
+    await user.clear(screen.getByLabelText(/event name/i))
+    await user.type(screen.getByLabelText(/event name/i), 'My Edited Name')
+    // Background refetch returns a changed event (e.g. seats moved).
+    queryClient.setQueryData(['event', makeEvent().id], {
+      ...makeEvent(),
+      name: 'Refetched Name',
+      seats_available: 41,
+    })
+    // The "Editing …" line renders from the query data, not the form
+    // fields, so waiting for it proves the refetched event actually
+    // arrived before the assertion runs (without this, a waitFor on
+    // the typed value would pass instantly, before the wipe lands).
+    await screen.findByText('Editing Refetched Name.')
+    expect(
+      (screen.getByLabelText(/event name/i) as HTMLInputElement).value,
+    ).toBe('My Edited Name')
+  })
+})

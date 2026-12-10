@@ -228,3 +228,87 @@ describe('EventDetailPage', () => {
     expect(screen.getByText('Event started')).toBeInTheDocument()
   })
 })
+
+describe('EventDetailPage final fix wave', () => {
+  it('remounts the booking confirmation on a second booking', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    mockedBookEvent
+      .mockResolvedValueOnce({
+        id: 'booking-1',
+        event: {
+          id: makeEvent().id,
+          code: 'EVT-0001',
+          name: 'Rock Night Live',
+          venue: 'Town Hall, Bhuj',
+          date_time: '2026-12-20T13:30:00Z',
+        },
+        tickets: 2,
+        total_price: '3000.00',
+        status: 'confirmed',
+        booked_at: '2026-12-11T00:00:00Z',
+        cancelled_at: null,
+        can_cancel: true,
+      })
+      .mockResolvedValueOnce({
+        id: 'booking-2',
+        event: {
+          id: makeEvent().id,
+          code: 'EVT-0001',
+          name: 'Rock Night Live',
+          venue: 'Town Hall, Bhuj',
+          date_time: '2026-12-20T13:30:00Z',
+        },
+        tickets: 2,
+        total_price: '3000.00',
+        status: 'confirmed',
+        booked_at: '2026-12-11T00:01:00Z',
+        cancelled_at: null,
+        can_cancel: true,
+      })
+    renderWithProviders(
+      <Routes>
+        <Route path="/events/:id" element={<EventDetailPage />} />
+      </Routes>,
+      { route: '/events/11111111-1111-1111-1111-111111111111' },
+    )
+    await screen.findByText('Rock Night Live')
+    const bookTwice = async () => {
+      await user.click(
+        screen.getByRole('button', { name: /increase tickets/i }),
+      )
+      await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
+      await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    }
+    await bookTwice()
+    const firstConfirmation = await screen.findByTestId(
+      'booking-confirmation',
+    )
+    await bookTwice()
+    // A second booking must remount the confirmation (so the draw
+    // animation replays), not update the same element in place.
+    await waitFor(() =>
+      expect(screen.getByTestId('booking-confirmation')).not.toBe(
+        firstConfirmation,
+      ),
+    )
+    expect(mockedBookEvent).toHaveBeenCalledTimes(2)
+  })
+
+  it('renders the event code and total seats as separate elements', async () => {
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    renderWithProviders(
+      <Routes>
+        <Route path="/events/:id" element={<EventDetailPage />} />
+      </Routes>,
+      { route: '/events/11111111-1111-1111-1111-111111111111' },
+    )
+    await screen.findByText('Rock Night Live')
+    expect(screen.getByText('Event code EVT-0001')).toBeInTheDocument()
+    expect(screen.getByText('100 total seats')).toBeInTheDocument()
+    // No middle-dot separator between the two values.
+    expect(screen.getByText('100 total seats').parentElement).not.toHaveTextContent(
+      '·',
+    )
+  })
+})
