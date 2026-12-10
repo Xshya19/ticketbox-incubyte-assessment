@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+coverage/
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+
+# Build / OS
+.DS_Store
+*.log
+
+# SDD coordinator workspace (git-ignored scratch)
+.superpowers/
+
+# IDE
+.vscode/
+.idea/
