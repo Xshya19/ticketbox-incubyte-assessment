@@ -52,7 +52,7 @@ ticketbox/
 │   ├── accounts/              # CustomUser, register/login/refresh, make_admin
 │   ├── events/                # Event model, CRUD, search, seed_demo
 │   ├── bookings/              # Booking model, book/cancel service
-│   ├── tests/                 # 166 backend tests (pytest)
+│   ├── tests/                 # 180 backend tests (pytest)
 │   ├── requirements.txt       # runtime dependencies
 │   └── requirements-dev.txt   # + pytest, ruff, mypy
 └── frontend/
@@ -63,7 +63,7 @@ ticketbox/
     │   ├── hooks/             # useEvents, useBookTicket, useCancelBooking, …
     │   ├── pages/             # Dashboard, EventDetail, MyBookings, Admin, auth
     │   └── utils/             # format, formErrors
-    ├── tests/                 # 66 Vitest tests + 17 Playwright E2E specs
+    ├── tests/                 # 75 Vitest tests + 17 Playwright E2E specs
     └── vercel.json            # Vercel build config (root directory: frontend)
 ```
 
@@ -98,7 +98,7 @@ SEED_DEMO=true python manage.py seed_demo   # admin + 12 demo events
 python manage.py runserver 8000
 ```
 
-`seed_demo` refuses to run unless `DEBUG` is `True` (the default) and `SEED_DEMO=true`. Expected output: `Seeded admin admin@ticketbox.dev and 12 events.` The demo admin is `admin@ticketbox.dev` / `Admin@123` — **dev-only credentials, never use them in production**. Re-running `seed_demo` is idempotent (it does not duplicate events or the admin).
+`seed_demo` refuses to run unless `DEBUG` is `True` (the default) and `SEED_DEMO=true`. Expected output: `Seeded admin admin@ticketbox.dev and 12 events.` The demo admin is `admin@ticketbox.dev` / `Admin@123` — **dev-only credentials, never use them in production**. To grant the admin role to an existing user, run `python manage.py make_admin <email>` from `backend/` — then log out and log in again for the role to take effect (the role is baked into the JWT/refresh claims). Re-running `seed_demo` does not duplicate events or the admin; event dates re-anchor to the current time on re-run.
 
 **Docker alternative:** if you prefer Docker over the native service, `docker compose up -d db` starts PostgreSQL 16 on `localhost:5432` with the same role/password/databases (`docker/postgres/init.sql` creates `ticketbox_test` on first start). Then run the same `migrate` + `seed_demo` + `runserver` steps above. Docker is the alternative path — it is not installed on the build machine, where the native service is used.
 
@@ -131,16 +131,16 @@ Open `http://localhost:5173`, register an account, and book tickets. Or log in a
 
 ## API reference
 
-Base URL: `http://localhost:8000/api` (local) — all endpoints return JSON. Auth is a JWT Bearer token unless marked Public. There are **13 endpoints**: the 12 in the assessment's endpoint list plus `POST /api/auth/refresh`, a deliberate addition (a refresh endpoint is required for a usable SPA; the plan documents it as such).
+Base URL: `http://localhost:8000/api` (local) — all endpoints return JSON. Auth is a JWT Bearer token unless marked Public. There are **13 endpoints**: the plan's 12 — the PDF's 11 plus the added `GET /api/events/:id` — plus `POST /api/auth/refresh`, a deliberate addition (a refresh endpoint is required for a usable SPA; the plan documents it as such).
 
 | # | Method & path | Auth | Description |
 |---|---|---|---|
 | 1 | `POST /api/auth/register` | Public | Register; body `{email, full_name, password, password2}` → 201 with `{access, refresh, user}`. |
-| 2 | `POST /api/auth/login` | Public | Body `{email, password}` → 200 with `{access, refresh, user}`. Wrong credentials → 401 `INVALID_CREDENTIALS`. |
+| 2 | `POST /api/auth/login` | Public | Body `{email, password}` → 200 with `{access, refresh, user}`. Wrong credentials → 400 `INVALID_CREDENTIALS` (401 is not used here — see plan §5.1). |
 | 3 | `POST /api/auth/refresh` | Public | Body `{refresh}` → 200 with a new `{access}`. Expired/invalid → 401. |
 | 4 | `POST /api/events` | JWT + admin | Create an event. Body: `{code, name, venue, category, date_time, ticket_price, seats_available}`. Non-admin → 403 `FORBIDDEN`. |
 | 5 | `GET /api/events` | JWT | List **upcoming** events only, `date_time` ascending, paginated (`?page=N&page_size=M`, default 10, max 50). Sold-out events are included with `seats_available: 0`. |
-| 6 | `GET /api/events/search` | JWT | Search/filter: `q` (name), `category`, `venue`, `date_from`, `date_to`, `min_price`, `max_price`. No date parameters → upcoming only; a range covering the past includes past events. Paginated. |
+| 6 | `GET /api/events/search` | JWT | Search/filter: `q` (name or venue), `category`, `venue`, `date_from`, `date_to`, `min_price`, `max_price`. No date parameters → upcoming only; a range covering the past includes past events. Paginated. |
 | 7 | `GET /api/events/:id` | JWT | Event detail. Unknown id → 404 `NOT_FOUND`. |
 | 8 | `PUT /api/events/:id` | JWT + admin | Full update. `total_seats` moves by the same delta as `seats_available` (sold seats are preserved). No PATCH endpoint (405). |
 | 9 | `DELETE /api/events/:id` | JWT + admin | Delete. Refused with 400 if confirmed bookings exist. |
@@ -156,10 +156,10 @@ Pagination envelope: `{ "count", "next", "previous", "results": [...] }`. An out
 Every error — including 404s for unknown routes and 405s — uses the same shape:
 
 ```json
-{ "error": { "code": "SEATS_UNAVAILABLE", "message": "Not enough seats available.", "details": null } }
+{ "error": { "code": "SEATS_UNAVAILABLE", "message": "Not enough seats available." } }
 ```
 
-`details` carries per-field messages for validation errors (e.g. `{"tickets": ["Must be a positive integer."]}`), otherwise `null`.
+`details` carries per-field messages for validation errors (e.g. `{"tickets": ["Must be a positive integer."]}`); when there are none, the `details` key is omitted entirely.
 
 ### Example requests
 
@@ -176,27 +176,27 @@ curl -s -X POST http://localhost:8000/api/auth/register \
 curl -s -X POST http://localhost:8000/api/events/<event-id>/book \
   -H "Authorization: Bearer <token>" -H 'Content-Type: application/json' \
   -d '{"tickets": 2}'
-# → 201 {"id":"...","event":{...},"user":"...","tickets":2,"total_price":"998.00","status":"confirmed","booked_at":"..."}
+# → 201 {"id":"...","event":{...},"tickets":2,"total_price":"998.00","status":"confirmed","booked_at":"...","cancelled_at":null,"can_cancel":true}
 
 # Too many tickets → the error envelope, seats unchanged
 curl -s -X POST http://localhost:8000/api/events/<event-id>/book \
   -H "Authorization: Bearer <token>" -H 'Content-Type: application/json' \
   -d '{"tickets": 9999}'
-# → 400 {"error":{"code":"SEATS_UNAVAILABLE","message":"Not enough seats available.","details":null}}
+# → 400 {"error":{"code":"INVALID_TICKET_COUNT","message":"Only <remaining> seats available."}}
 ```
 
 ## Business rules implemented
 
 | Rule | Behaviour | Pinned by |
 |---|---|---|
-| Booking validation | `tickets` must be a positive integer; zero, negative, fractional, string and missing values are rejected with `VALIDATION_ERROR` / `INVALID_TICKET_COUNT` (the shared strict-integer field also rejects booleans by implementation, though no API test sends one) | `test_booking.py::test_booking_rejects_zero_tickets`, `test_booking_rejects_negative_tickets`, `test_booking_rejects_fractional_tickets`, `test_booking_rejects_string_tickets`, `test_booking_rejects_missing_tickets` |
+| Booking validation | `tickets` must be a positive integer; zero, negative, fractional, string, boolean and missing values are rejected with `VALIDATION_ERROR` / `INVALID_TICKET_COUNT` (the shared strict-integer field rejects booleans) | `test_booking.py::test_booking_rejects_zero_tickets`, `test_booking_rejects_negative_tickets`, `test_booking_rejects_fractional_tickets`, `test_booking_rejects_string_tickets`, `test_booking_rejects_boolean_tickets`, `test_booking_rejects_missing_tickets` |
 | Seat decrement | A successful booking decreases `seats_available` by exactly the ticket count; total price is `ticket_price × tickets`, snapshotted at booking time | `test_booking.py::test_booking_succeeds_and_decreases_seats`, `test_booking_total_price_is_price_times_tickets`, `test_booking_total_price_is_snapshotted` |
 | Exactly-remaining booking | Booking exactly the remaining seats succeeds and sells the event out | `test_booking.py::test_booking_exactly_remaining_seats_succeeds_and_sells_out` |
-| One-more-than-remaining | Booking one more than remains fails with `SEATS_UNAVAILABLE` and changes no seats | `test_booking.py::test_booking_one_more_than_remaining_fails`, `test_failed_booking_does_not_change_seats` |
-| Past / sold-out events | Booking a past event fails (`EVENT_STARTED`); booking a sold-out event fails (`SEATS_UNAVAILABLE`) | `test_booking.py::test_booking_past_event_fails`, `test_booking_sold_out_event_fails` |
+| One-more-than-remaining | Booking one more than remains fails with `INVALID_TICKET_COUNT` and changes no seats (`SEATS_UNAVAILABLE` is race-loser-only) | `test_booking.py::test_booking_one_more_than_remaining_fails`, `test_failed_booking_does_not_change_seats` |
+| Past / sold-out events | Booking a past event fails (`EVENT_STARTED`); booking a sold-out event fails (`INVALID_TICKET_COUNT`) | `test_booking.py::test_booking_past_event_fails`, `test_booking_sold_out_event_fails` |
 | Concurrency | 10 parallel bookings for the last 5 seats yield exactly 5 successes, 5 `SEATS_UNAVAILABLE` failures, exactly 5 booking rows, and never negative seats (row lock + conditional decrement + DB CHECK constraint) | `test_booking_concurrency.py::test_ten_parallel_bookings_for_five_seats_exactly_five_succeed`, `test_parallel_bookings_never_produce_negative_seats`, `test_parallel_bookings_create_exactly_five_booking_rows` |
 | Cancellation | Owner can cancel before the event starts; seats are refunded; double-cancel, non-owner cancel and cancel-after-start fail | `test_cancellation.py::test_owner_can_cancel_before_event_starts`, `test_cancel_returns_tickets_to_seats_available`, `test_cancel_twice_fails`, `test_non_owner_cancel_is_forbidden`, `test_cancel_after_event_started_fails` |
-| Add seats | Admin adds seats (integer ≥ 1); `seats_available` and `total_seats` both increase; a sold-out event becomes bookable again | `test_add_seats.py::test_admin_can_add_seats`, `test_add_seats_allows_booking_after_sold_out` |
+| Add seats | Admin adds seats (integer ≥ 1, booleans rejected); `seats_available` and `total_seats` both increase; a sold-out event becomes bookable again | `test_add_seats.py::test_admin_can_add_seats`, `test_add_seats_allows_booking_after_sold_out`, `test_add_seats_rejects_boolean_seats` |
 | Admin guards | Create/update/delete/add-seats as a non-admin → 403 `FORBIDDEN`; without a token → 401 | `test_events_create.py`, `test_events_update_delete.py`, `test_add_seats.py::test_non_admin_add_seats_is_forbidden` |
 | Upcoming-only list | `GET /api/events` returns only `date_time >= now`, ascending; search without dates does the same | `test_events_list_search.py` |
 | Error envelope | All errors use `{error: {code, message, details}}`; unknown routes 404, unknown methods 405 | `test_error_envelope.py` |
@@ -210,12 +210,12 @@ curl -s -X POST http://localhost:8000/api/events/<event-id>/book \
 ### How to run
 
 ```bash
-# Backend (166 tests, from backend/)
+# Backend (180 tests, from backend/)
 cd backend
 DATABASE_URL=postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox .venv/bin/python -m pytest -q -p no:cacheprovider
 # with coverage gate: .venv/bin/python -m pytest --cov-fail-under=90 -q -p no:cacheprovider
 
-# Frontend unit tests (66 tests, from frontend/)
+# Frontend unit tests (75 tests, from frontend/)
 cd frontend
 npm test
 # with coverage: npm run test:coverage
@@ -233,10 +233,10 @@ cd frontend && npm run build && npm run lint
 
 | Suite | Run | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| Backend (pytest) | 166 | 166 | 0 | 0 |
-| Frontend (Vitest) | 66 | 66 | 0 | 0 |
+| Backend (pytest) | 180 | 180 | 0 | 0 |
+| Frontend (Vitest) | 75 | 75 | 0 | 0 |
 | E2E (Playwright, chromium) | 17 | 17 | 0 | 0 |
-| **Total** | **249** | **249** | **0** | **0** |
+| **Total** | **272** | **272** | **0** | **0** |
 
 Backend coverage **99%**; frontend coverage **80% statements / 74% branches / 75% functions / 83% lines** (gate: ≥ 70%). Dashboard Lighthouse: **97 performance / 100 accessibility** (authenticated, production preview build). Full detail — per-module coverage, the concurrency proof run 5×, E2E scenario list, Lighthouse metrics — is in [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md), regenerated from a real run at the final head.
 
@@ -292,13 +292,9 @@ Honest limits of this submission, in the order I would fix them:
 - **Admin table pagination.** The admin table fetches one page of 50 with no pagination, and the counts row uses the listed events — beyond 50 events the table and the counts silently truncate. `totalEvents` is really "upcoming events".
 - **Commit authorship uses a placeholder email** (`tiwari.aayush@example.com`) until I supply a real one; the history normalisation (placeholder → real email, plus 2 commits authored as Muse and 4 Phase 6 commits under `aayush@example.com`) is a user step before submission, not done in this repo's history.
 - **CI `e2e` job unverified** until its first GitHub Actions run (no remote exists yet).
-- **`page=last` paginator branch untested**, and two defensive re-raises in the paginator are uncovered (`backend/config/pagination.py` at 93%, overall backend coverage 99%).
-- **`formatEventDate` renders UTC while the edit form is local**, so the displayed date and the edit-form time can disagree by the UTC offset for non-UTC users.
-- **A middle-dot meta string remains on the event detail page** ("Event code … · … total seats").
-- **`datetime-local` is minute-precision**, so an event whose stored `date_time` has non-zero seconds loses those seconds on an edit save.
-- **Booking-confirmation animation does not replay on a second booking in the same visit** (the confirmation component has no key).
+- Two defensive re-raises in the paginator are uncovered (`backend/config/pagination.py`, overall backend coverage 99%).
 - **Concurrency proof caveat:** the strict exactly-5 assertion passed 5/5 locally (and 10/10 in Phase 3), but the pre-lock-read design carries a small residual flake risk on a loaded runner — accepted explicitly, never silently weakened.
-- **Future work (not attempted):** payments, seat maps, email notifications (not implemented), and a college-domain email rule (not enforced) — all out of scope for this kata.
+- **Future work (not attempted):** payments, seat maps, email notifications (not implemented) — all out of scope for this kata. Login/register throttling is a pre-deployment step (not implemented in-branch).
 
 ## License
 
