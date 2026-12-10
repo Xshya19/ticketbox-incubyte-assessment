@@ -139,6 +139,30 @@ def test_update_allows_unchanged_code(api_client):
 
 
 @pytest.mark.django_db
+def test_update_moves_total_seats_by_seats_available_delta(api_client):
+    client, _ = _authed_client(api_client, "admin@example.com", "admin")
+    # 2 seats already sold: total 200, available 198.
+    event = _make_event(seats_available=198, total_seats=200)
+    owner = _make_user("owner@example.com")
+    _make_booking(event, owner, status="confirmed")
+
+    response = client.put(
+        f"{EVENTS_URL}/{event.id}",
+        _update_payload(event, seats_available=250),
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.data["seats_available"] == 250
+    # Delta +52 moves total_seats by the same amount; sold stays 2.
+    assert response.data["total_seats"] == 252
+    assert response.data["total_seats"] - response.data["seats_available"] == 2
+    event.refresh_from_db()
+    assert event.seats_available == 250
+    assert event.total_seats == 252
+
+
+@pytest.mark.django_db
 def test_update_rejects_past_date(api_client):
     client, _ = _authed_client(api_client, "admin@example.com", "admin")
     event = _make_event()
