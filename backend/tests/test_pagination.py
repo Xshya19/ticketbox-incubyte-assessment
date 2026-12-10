@@ -130,3 +130,32 @@ def test_non_positive_page_still_404s(api_client, page):
 
     assert response.status_code == 404
     assert _error(response)["code"] == "NOT_FOUND"
+
+
+@pytest.mark.django_db
+def test_empty_page_param_still_404s(api_client):
+    client = _user_client(api_client)
+    _seed_events(12)
+
+    response = client.get(EVENTS_URL, {"page": "", "page_size": 10})
+
+    assert response.status_code == 404
+    assert _error(response)["code"] == "NOT_FOUND"
+
+
+@pytest.mark.django_db
+def test_empty_queryset_out_of_range_page_returns_empty_page(api_client):
+    client = _user_client(api_client)
+    # No events exist: the queryset is empty, so there is a single
+    # (empty) page and page 200 is out of range.
+    response = client.get(EVENTS_URL, {"page": 200, "page_size": 10})
+
+    assert response.status_code == 200
+    assert set(response.data) == {"count", "next", "previous", "results"}
+    assert response.data["results"] == []
+    assert response.data["count"] == 0
+    assert response.data["next"] is None
+    # ``previous`` clamps to the only real page (page 1), so it carries
+    # no ``page=`` parameter at all.
+    assert response.data["previous"] is not None
+    assert "page=" not in response.data["previous"]
