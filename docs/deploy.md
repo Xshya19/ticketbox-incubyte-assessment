@@ -29,7 +29,7 @@ below is entered in a dashboard.
    - `ALLOWED_HOSTS` — the Render hostname, e.g.
      `ticketbox-api.onrender.com` (the exact hostname is shown on the
      service page once it is created; if it differs, update the value).
-   - `CORS_ALLOWED_ORIGINS` — leave blank for now; you set it in step 5
+   - `CORS_ALLOWED_ORIGINS` — leave blank for now; you set it in step 4
      once the Vercel URL exists.
 4. Deploy. The build command installs requirements **and runs
    migrations** (`pip install -r requirements.txt && python manage.py
