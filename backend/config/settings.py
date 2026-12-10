@@ -23,7 +23,9 @@ DEBUG = os.environ.get("DEBUG", "True") == "True"
 # by backend/tests/test_settings_security.py via a subprocess, so it is
 # invisible to in-process coverage measurement.
 SECRET_KEY = os.environ.get("SECRET_KEY")
-if not DEBUG and not SECRET_KEY:  # pragma: no cover - subprocess-tested
+# .strip(): a whitespace-only SECRET_KEY (" ") is truthy and used to
+# pass this check; it is no key at all.
+if not DEBUG and not (SECRET_KEY or "").strip():  # pragma: no cover - subprocess-tested
     raise ImproperlyConfigured("SECRET_KEY must be set in the environment when DEBUG is False.")
 SECRET_KEY = SECRET_KEY or "django-insecure-dev-only-change-me-in-production"
 
