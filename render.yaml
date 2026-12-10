@@ -1,0 +1,49 @@
+# TicketBox Render Blueprint (Phase 6 — prepared only, never deployed).
+# Deploy from the Render dashboard: New → Blueprint → pick this repo.
+# Render prompts for every `sync: false` variable below at deploy time;
+# nothing production-specific is hard-coded here.
+#
+# Services: one Python web service (Gunicorn, `backend/` as root dir)
+# plus one PostgreSQL 16 database. The build command runs migrations;
+# demo data is seeded afterwards from the Render shell — see
+# docs/deploy.md. The service runs with DEBUG=False; SEED_DEMO is
+# "false" so a redeploy never reseeds the live database.
+
+services:
+  - type: web
+    name: ticketbox-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python manage.py migrate
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ticketbox-db
+          property: connectionString
+      # Render prompts for a value on first deploy (never synced from
+      # this file): generate a long random string, e.g.
+      # `openssl rand -hex 32`.
+      - key: SECRET_KEY
+        sync: false
+      - key: DEBUG
+        value: "False"
+      # The Render hostname, e.g. ticketbox-api.onrender.com — set at
+      # deploy time, when the hostname is known.
+      - key: ALLOWED_HOSTS
+        sync: false
+      # The Vercel frontend origin, e.g. https://ticketbox.vercel.app
+      # — set at deploy time, after the Vercel project exists. The API
+      # works without it, but the browser frontend is blocked by CORS
+      # until it is set.
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: SEED_DEMO
+        value: "false"
+
+databases:
+  - name: ticketbox-db
+    databaseName: ticketbox
+    user: ticketbox
+    plan: free
