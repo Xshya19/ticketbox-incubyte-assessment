@@ -70,6 +70,9 @@ def test_out_of_range_page_returns_empty_page_with_true_count(api_client):
     assert response.data["count"] == first_page.data["count"]
     assert response.data["count"] == 12
     assert response.data["next"] is None
+    # Previous links back to the last real page (page 2 of 2).
+    assert response.data["previous"] is not None
+    assert "page=2" in response.data["previous"]
 
 
 @pytest.mark.django_db
