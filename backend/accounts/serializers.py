@@ -27,6 +27,11 @@ class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True)
 
+    def validate_email(self, value: str) -> str:
+        # Emails are stored lowercased (B1); normalise at the boundary
+        # so login is case-insensitive on the whole address.
+        return value.lower()
+
 
 class RegisterSerializer(serializers.Serializer):
     """Registration input.
@@ -38,6 +43,12 @@ class RegisterSerializer(serializers.Serializer):
 
     email = serializers.EmailField(validators=[UniqueValidator(queryset=CustomUser.objects.all())])
     full_name = serializers.CharField(max_length=150)
+
+    def validate_email(self, value: str) -> str:
+        # Emails are stored lowercased (B1); normalise at the boundary
+        # so a second spelling of an existing address is caught.
+        return value.lower()
+
     password = serializers.CharField(write_only=True)
     password2 = serializers.CharField(write_only=True)
 

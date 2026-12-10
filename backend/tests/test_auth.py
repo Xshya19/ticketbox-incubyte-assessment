@@ -385,9 +385,7 @@ def test_register_user_duplicate_raises_validation_error_not_500():
     register_user(email="race@example.com", full_name="Race User", password="Passw0rd!")
 
     with pytest.raises(DomainError) as exc_info:
-        register_user(
-            email="race@example.com", full_name="Race User", password="Passw0rd!"
-        )
+        register_user(email="race@example.com", full_name="Race User", password="Passw0rd!")
 
     assert exc_info.value.code == "VALIDATION_ERROR"
     assert exc_info.value.status_code == 400
