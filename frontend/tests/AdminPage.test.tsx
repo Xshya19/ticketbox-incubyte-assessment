@@ -221,4 +221,22 @@ describe('AdminPage', () => {
       await screen.findByText('Added 5 seats to Rock Night Live'),
     ).toBeInTheDocument()
   })
+
+  it('shows the empty state with copy and Add event action when there are no events', async () => {
+    mockedUseAuth.mockReturnValue(authValue('admin'))
+    mockedListEvents.mockResolvedValue(pagedResults([], 0))
+    renderWithProviders(
+      <AdminRoute>
+        <AdminPage />
+      </AdminRoute>,
+      { route: '/admin' },
+    )
+    expect(await screen.findByText('No events yet.')).toBeInTheDocument()
+    expect(
+      screen.getByText('There are no events yet. Create the first one.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Add event' }),
+    ).toBeInTheDocument()
+  })
 })

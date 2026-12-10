@@ -203,7 +203,9 @@ export async function bookTicketsOnDetail(
 ) {
   await page.getByLabel('Number of tickets').fill(String(count))
   await page
-    .getByRole('button', { name: `Book ${count} tickets` })
+    .getByRole('button', {
+      name: `Book ${count} ${count === 1 ? 'ticket' : 'tickets'}`,
+    })
     .click()
   await page.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByTestId('booking-confirmation')).toContainText(
