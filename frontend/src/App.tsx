@@ -7,6 +7,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import DashboardPage from './pages/DashboardPage'
 import EventDetailPage from './pages/EventDetailPage'
 import LoginPage from './pages/LoginPage'
+import MyBookingsPage from './pages/MyBookingsPage'
 import RegisterPage from './pages/RegisterPage'
 
 const queryClient = new QueryClient({
@@ -26,6 +27,20 @@ function Header() {
         </Link>
         {user && (
           <div className="flex items-center gap-3">
+            <Link
+              to="/bookings"
+              className="text-sm font-medium text-ink hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              My bookings
+            </Link>
+            {user.role === 'admin' && (
+              <Link
+                to="/admin"
+                className="text-sm font-medium text-ink hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                Admin
+              </Link>
+            )}
             <span className="hidden text-sm text-muted sm:inline">
               {user.email}
             </span>
@@ -67,6 +82,14 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <EventDetailPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/bookings"
+                  element={
+                    <ProtectedRoute>
+                      <MyBookingsPage />
                     </ProtectedRoute>
                   }
                 />

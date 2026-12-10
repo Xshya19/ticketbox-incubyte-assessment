@@ -65,7 +65,9 @@ describe('MyBookingsPage', () => {
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
     expect(mockedCancelBooking).toHaveBeenCalledWith(confirmed.id)
-    expect(await screen.findByText(/cancelled/i)).toBeInTheDocument()
+    // Exact match: the success toast also contains "Cancelled booking…",
+    // so a regex would match two elements.
+    expect(await screen.findByText('Cancelled')).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Cancel' }),
     ).not.toBeInTheDocument()
