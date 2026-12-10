@@ -1,0 +1,83 @@
+import { describe, expect, it, vi } from 'vitest'
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import TicketPicker from '../src/components/TicketPicker'
+import { makeEvent, renderWithProviders } from './test-utils'
+
+describe('TicketPicker', () => {
+  it('increments and decrements the ticket count', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TicketPicker event={makeEvent()} onConfirm={vi.fn()} />,
+    )
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }))
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }))
+    expect(screen.getByLabelText(/number of tickets/i)).toHaveValue(3)
+    await user.click(screen.getByRole('button', { name: /decrease tickets/i }))
+    expect(screen.getByLabelText(/number of tickets/i)).toHaveValue(2)
+  })
+
+  it('cannot go below 1 ticket', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TicketPicker event={makeEvent()} onConfirm={vi.fn()} />,
+    )
+    await user.click(screen.getByRole('button', { name: /decrease tickets/i }))
+    expect(screen.getByLabelText(/number of tickets/i)).toHaveValue(1)
+    expect(
+      screen.getByRole('button', { name: /decrease tickets/i }),
+    ).toBeDisabled()
+  })
+
+  it('cannot exceed the seats available', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TicketPicker
+        event={makeEvent({ seats_available: 2 })}
+        onConfirm={vi.fn()}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }))
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }))
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }))
+    expect(screen.getByLabelText(/number of tickets/i)).toHaveValue(2)
+  })
+
+  it('typing a number above the seats available clamps it with a message', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TicketPicker
+        event={makeEvent({ seats_available: 42 })}
+        onConfirm={vi.fn()}
+      />,
+    )
+    const input = screen.getByLabelText(/number of tickets/i)
+    await user.clear(input)
+    await user.type(input, '99')
+    expect(input).toHaveValue(42)
+    expect(screen.getByText(/only 42 seats left/i)).toBeInTheDocument()
+  })
+
+  it('updates the total price live as the count changes', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TicketPicker event={makeEvent()} onConfirm={vi.fn()} />,
+    )
+    expect(screen.getByText(/₹1,500 × 1 = ₹1,500/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }))
+    expect(screen.getByText(/₹1,500 × 2 = ₹3,000/)).toBeInTheDocument()
+  })
+
+  it('calls onConfirm with the count when booking is submitted', async () => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    renderWithProviders(
+      <TicketPicker event={makeEvent()} onConfirm={onConfirm} />,
+    )
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }))
+    await user.click(
+      screen.getByRole('button', { name: /book 2 tickets/i }),
+    )
+    expect(onConfirm).toHaveBeenCalledWith(2)
+  })
+})
