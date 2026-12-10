@@ -43,29 +43,50 @@ async function delayApi(page: Page, pattern: string, ms = 2000) {
 
 /** Tab through the page; return every element that never shows a ring. */
 async function tabWalkWithoutRing(page: Page): Promise<string[]> {
+  // Start from the top of the page: blur whatever holds focus so the
+  // first Tab lands on the first tabbable element.
+  await page.evaluate(() => {
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    window.scrollTo(0, 0)
+  })
   // One element can appear on several consecutive Tab stops (a date
   // input has one stop per segment, and the ring flickers between them),
   // so an element only fails if NO stop ever showed a ring on it.
   const seen = new Map<string, boolean>()
   const order: string[] = []
-  for (let i = 0; i < 60; i++) {
+  // 200 stops: the dashboard holds dozens of tabbables (a card per
+  // event, each with its own stops) and the walk must reach the last
+  // one; it ends early on wrap-around or on reaching <body> instead.
+  for (let i = 0; i < 200; i++) {
     await page.keyboard.press('Tab')
     const info = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null
       if (!el || el === document.body) return null
+      // Per-element identity: the element's index in document order.
+      // Keying by tag/id/label collapses distinct elements that share
+      // a label (e.g. every dashboard card's "Book tickets" button,
+      // all with no id), letting one ringed instance mask a ring-less
+      // twin.
+      const index = Array.prototype.indexOf.call(
+        document.querySelectorAll('*'),
+        el,
+      )
       const cs = getComputedStyle(el)
       const label =
         el.getAttribute('aria-label') ||
         el.textContent?.trim().slice(0, 40) ||
         el.tagName
       return {
-        key: `${el.tagName}#${el.id} "${label}"`,
+        key: `#${index} ${el.tagName}#${el.id} "${label}"`,
         boxShadow: cs.boxShadow,
         outlineStyle: cs.outlineStyle,
         outlineWidth: cs.outlineWidth,
       }
     })
     if (!info) break
+    // Tab wraps to the first element after the last one: a full cycle
+    // means every element has been visited.
+    if (seen.has(info.key) && order[0] === info.key) break
     const hasRing =
       info.boxShadow !== 'none' ||
       (info.outlineStyle !== 'none' && info.outlineWidth !== '0px')
@@ -250,8 +271,8 @@ test('polish: every interactive element shows a visible focus ring (dashboard, d
     const detailBad = await tabWalkWithoutRing(page)
     expect(detailBad, 'detail elements without a focus ring').toEqual([])
 
-    await page.goto('/login')
-    // Logged in, /login redirects — log out first via the header.
+    // Logged in, so /login would redirect away — log out first via
+    // the header, then walk the login page.
     await page.goto('/')
     await page.getByRole('button', { name: 'Log out' }).click()
     await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()

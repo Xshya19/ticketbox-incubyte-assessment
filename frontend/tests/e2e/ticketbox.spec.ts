@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import {
   ADMIN_EMAIL,
   ADMIN_PASSWORD,
+  API_URL,
   TestContext,
   bookTicketsOnDetail,
   createEvent,
@@ -99,9 +100,22 @@ test('3. search by name returns the right event', async ({
 
     const card = await searchEventCard(page, event.name)
     await expect(card).toContainText(event.name)
-    // A seeded event must not leak into the filtered results.
+    // A seeded event must not leak into the filtered results. Its name
+    // comes from the unfiltered API list, not a hard-coded seed name,
+    // so renaming a seed event cannot break this test.
+    const token = await storedAccessToken(page)
+    const listRes = await request.get(
+      `${API_URL}/events?page=1&page_size=50`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    )
+    expect(listRes.ok()).toBeTruthy()
+    const listBody = await listRes.json()
+    const seededName = (listBody.results as { name: string }[])
+      .map((result) => result.name)
+      .find((name) => name !== event.name)
+    expect(seededName).toBeTruthy()
     await expect(
-      page.getByRole('article', { name: 'Midnight DJ Night: Rann Beats' }),
+      page.getByRole('article', { name: seededName! }),
     ).toHaveCount(0)
   } finally {
     await ctx.cleanup()
