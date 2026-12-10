@@ -73,6 +73,10 @@ export default function EventDetailPage() {
 
   const confirmBooking = () => {
     if (pendingCount === null) return
+    // Guard against double activation (double-click / double Enter)
+    // while the booking request is in flight — a second mutation would
+    // create a second booking and decrement seats twice.
+    if (bookTicket.isPending) return
     const count = pendingCount
     bookTicket.mutate(
       { eventId: event.id, tickets: count, eventName: event.name },
@@ -149,6 +153,7 @@ export default function EventDetailPage() {
         open={pendingCount !== null}
         title="Confirm booking"
         confirmLabel="Confirm"
+        confirmDisabled={bookTicket.isPending}
         onConfirm={confirmBooking}
         onCancel={() => setPendingCount(null)}
       >

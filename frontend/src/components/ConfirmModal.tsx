@@ -6,6 +6,8 @@ interface ConfirmModalProps {
   children: ReactNode
   confirmLabel?: string
   cancelLabel?: string
+  /** Disables the confirm button while an action is in flight. */
+  confirmDisabled?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
@@ -20,6 +22,7 @@ export default function ConfirmModal({
   children,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
@@ -85,7 +88,9 @@ export default function ConfirmModal({
             ref={confirmRef}
             type="button"
             onClick={onConfirm}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            disabled={confirmDisabled}
+            aria-disabled={confirmDisabled}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
           >
             {confirmLabel}
           </button>
