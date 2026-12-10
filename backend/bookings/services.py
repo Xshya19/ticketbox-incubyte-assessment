@@ -12,7 +12,9 @@ Concurrency (§4.4, three layers in ``book_tickets``):
    seat count.
 """
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models, transaction
+from django.utils import timezone
 
 from bookings.models import Booking
 from core.exceptions import DomainError
@@ -58,3 +60,44 @@ def book_tickets(*, user, event_id, tickets):
             total_price=event.ticket_price * tickets,
             status=Booking.Status.CONFIRMED,
         )
+
+
+def cancel_booking(*, user, booking_id):
+    """Cancel a booking (BR-5): owner only, before the event starts.
+
+    The booking row is locked with ``select_for_update()`` inside
+    ``transaction.atomic()``, so two simultaneous cancels cannot both
+    succeed: the second sees ``status == cancelled``. Ownership is
+    checked before the state checks, so a non-owner probing a
+    cancelled booking still gets 403, not information about its
+    state. Cancelling refunds the tickets to ``seats_available``
+    atomically. Raises ``DomainError``: ``BOOKING_NOT_FOUND`` (404),
+    ``NOT_BOOKING_OWNER`` (403), ``BOOKING_ALREADY_CANCELLED`` (400),
+    ``EVENT_STARTED`` (400).
+    """
+    try:
+        with transaction.atomic():
+            booking = Booking.objects.select_for_update().get(pk=booking_id)
+            if booking.user_id != user.id:
+                raise DomainError(
+                    "NOT_BOOKING_OWNER", "You can only cancel your own bookings.", status=403
+                )
+            if booking.status == Booking.Status.CANCELLED:
+                raise DomainError(
+                    "BOOKING_ALREADY_CANCELLED", "This booking has already been cancelled."
+                )
+            if booking.event.has_started:
+                raise DomainError("EVENT_STARTED", "This event has already started.")
+            booking.status = Booking.Status.CANCELLED
+            booking.cancelled_at = timezone.now()
+            booking.save(update_fields=["status", "cancelled_at"])
+            Event.objects.filter(pk=booking.event_id).update(
+                seats_available=models.F("seats_available") + booking.tickets
+            )
+            return booking
+    except (Booking.DoesNotExist, ValueError, DjangoValidationError):
+        raise DomainError(
+            "BOOKING_NOT_FOUND",
+            f"Booking with id '{booking_id}' does not exist.",
+            status=404,
+        ) from None
