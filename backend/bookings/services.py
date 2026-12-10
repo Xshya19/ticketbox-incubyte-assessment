@@ -45,7 +45,15 @@ def book_tickets(*, user, event_id, tickets):
             "Event is sold out." if seats_before == 0 else f"Only {seats_before} seats available.",
         )
     with transaction.atomic():
-        event = Event.objects.select_for_update().get(pk=event_id)
+        try:
+            event = Event.objects.select_for_update().get(pk=event_id)
+        except Event.DoesNotExist:
+            # Deleted between the pre-lock read and the lock: 404, not 500.
+            raise DomainError(
+                "EVENT_NOT_FOUND",
+                f"Event with id '{event_id}' does not exist.",
+                status=404,
+            ) from None
         if event.has_started:
             raise DomainError("EVENT_STARTED", "This event has already started.")
         updated = Event.objects.filter(pk=event.pk, seats_available__gte=tickets).update(
@@ -75,29 +83,33 @@ def cancel_booking(*, user, booking_id):
     ``NOT_BOOKING_OWNER`` (403), ``BOOKING_ALREADY_CANCELLED`` (400),
     ``EVENT_STARTED`` (400).
     """
-    try:
-        with transaction.atomic():
+    # The try wraps ONLY the get: a ValueError from any future code
+    # inside the block used to be misreported as BOOKING_NOT_FOUND.
+    # The get stays inside atomic() so the row lock is still held for
+    # the whole cancel (the double-cancel guard depends on it).
+    with transaction.atomic():
+        try:
             booking = Booking.objects.select_for_update().get(pk=booking_id)
-            if booking.user_id != user.id:
-                raise DomainError(
-                    "NOT_BOOKING_OWNER", "You can only cancel your own bookings.", status=403
-                )
-            if booking.status == Booking.Status.CANCELLED:
-                raise DomainError(
-                    "BOOKING_ALREADY_CANCELLED", "This booking has already been cancelled."
-                )
-            if booking.event.has_started:
-                raise DomainError("EVENT_STARTED", "This event has already started.")
-            booking.status = Booking.Status.CANCELLED
-            booking.cancelled_at = timezone.now()
-            booking.save(update_fields=["status", "cancelled_at"])
-            Event.objects.filter(pk=booking.event_id).update(
-                seats_available=models.F("seats_available") + booking.tickets
+        except (Booking.DoesNotExist, ValueError, DjangoValidationError):
+            raise DomainError(
+                "BOOKING_NOT_FOUND",
+                f"Booking with id '{booking_id}' does not exist.",
+                status=404,
+            ) from None
+        if booking.user_id != user.id:
+            raise DomainError(
+                "NOT_BOOKING_OWNER", "You can only cancel your own bookings.", status=403
             )
-            return booking
-    except (Booking.DoesNotExist, ValueError, DjangoValidationError):
-        raise DomainError(
-            "BOOKING_NOT_FOUND",
-            f"Booking with id '{booking_id}' does not exist.",
-            status=404,
-        ) from None
+        if booking.status == Booking.Status.CANCELLED:
+            raise DomainError(
+                "BOOKING_ALREADY_CANCELLED", "This booking has already been cancelled."
+            )
+        if booking.event.has_started:
+            raise DomainError("EVENT_STARTED", "This event has already started.")
+        booking.status = Booking.Status.CANCELLED
+        booking.cancelled_at = timezone.now()
+        booking.save(update_fields=["status", "cancelled_at"])
+        Event.objects.filter(pk=booking.event_id).update(
+            seats_available=models.F("seats_available") + booking.tickets
+        )
+        return booking

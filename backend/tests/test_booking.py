@@ -355,8 +355,12 @@ def test_book_tickets_locked_fetch_missing_event_is_404(api_client):
     client, user = _authed_client(api_client, "booker-lock@example.com")
     event = _make_event(seats_available=5, total_seats=5)
 
-    with mock.patch("bookings.services.Event") as mock_event:
-        mock_event.objects.select_for_update.return_value.get.side_effect = Event.DoesNotExist
+    # Patch only the manager's select_for_update (not the whole Event
+    # class: the service's `except Event.DoesNotExist` needs the real
+    # class object to catch against).
+    locked = mock.MagicMock()
+    locked.get.side_effect = Event.DoesNotExist
+    with mock.patch.object(Event.objects, "select_for_update", return_value=locked):
         with pytest.raises(DomainError) as exc_info:
             book_tickets(user=user, event_id=event.id, tickets=1)
 
