@@ -17,8 +17,9 @@ from bookings.services import book_tickets
 from core.exceptions import DomainError
 from core.permissions import IsAdminRole
 from events.filters import EventSearchSerializer
-from events.serializers import EventSerializer
+from events.serializers import AddSeatsSerializer, EventSerializer
 from events.services import (
+    add_seats,
     create_event,
     delete_event,
     get_event_or_404,
@@ -38,7 +39,7 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
     lookup_value_regex = "[0-9a-f-]{36}"
 
     def get_permissions(self):
-        if self.action in {"create", "update", "partial_update", "destroy"}:
+        if self.action in {"create", "update", "partial_update", "destroy", "add_seats"}:
             return [IsAuthenticated(), IsAdminRole()]
         return [IsAuthenticated()]
 
@@ -91,3 +92,16 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
             tickets=serializer.validated_data["tickets"],
         )
         return Response(BookingSerializer(booking).data, status=201)
+
+    @action(detail=True, methods=["post"], url_path="add-seats")
+    def add_seats(self, request, *args, **kwargs):
+        event = get_event_or_404(self.kwargs["id"])
+        serializer = AddSeatsSerializer(data=request.data)
+        if not serializer.is_valid():
+            raise DomainError(
+                "INVALID_SEAT_COUNT",
+                "seats must be an integer of at least 1.",
+                details=serializer.errors,
+            )
+        event = add_seats(event=event, seats=serializer.validated_data["seats"])
+        return Response(EventSerializer(event).data)

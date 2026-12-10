@@ -7,7 +7,7 @@ representation. Everything here is a plain function over the model.
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 
 from bookings.models import Booking
@@ -179,3 +179,25 @@ def delete_event(event):
             status=400,
         )
     event.delete()
+
+
+def add_seats(*, event, seats):
+    """Add seats to an event (BR-7, A9).
+
+    Both ``seats_available`` and ``total_seats`` increase by the same
+    amount, preserving sold seats (``total - available``), consistent
+    with the PUT delta rule. Raises ``DomainError``:
+    ``INVALID_SEAT_COUNT`` (400) when ``seats`` is not a real int
+    >= 1, ``EVENT_STARTED`` (400) for a past event.
+    """
+    if type(seats) is not int or seats < 1:
+        raise DomainError("INVALID_SEAT_COUNT", "seats must be an integer of at least 1.")
+    if event.has_started:
+        raise DomainError("EVENT_STARTED", "This event has already started.")
+    with transaction.atomic():
+        Event.objects.filter(pk=event.pk).update(
+            seats_available=models.F("seats_available") + seats,
+            total_seats=models.F("total_seats") + seats,
+        )
+    event.refresh_from_db()
+    return event
