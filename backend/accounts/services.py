@@ -21,14 +21,10 @@ def authenticate_user(*, email: str, password: str) -> CustomUser | None:
     return user if isinstance(user, CustomUser) else None
 
 
-def register_user(
-    *, email: str, full_name: str, password: str, role: str = CustomUser.Role.USER
-) -> CustomUser:
-    """Create a user with a hashed password. `role` defaults to `user`."""
+def register_user(*, email: str, full_name: str, password: str) -> CustomUser:
+    """Create a user with a hashed password. Role always defaults to `user`."""
     with transaction.atomic():
-        return CustomUser.objects.create_user(
-            email=email, full_name=full_name, password=password, role=role
-        )
+        return CustomUser.objects.create_user(email=email, full_name=full_name, password=password)
 
 
 def issue_tokens(user: CustomUser) -> dict[str, str]:

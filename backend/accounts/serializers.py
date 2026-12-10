@@ -31,18 +31,15 @@ class LoginSerializer(serializers.Serializer):
 class RegisterSerializer(serializers.Serializer):
     """Registration input.
 
-    Note (Phase 1, commit #7): `role` is accepted here and passed to the
-    service. Commit #10/#11 removes it — role must never be settable via
-    the API (plan A1); this naive first pass is what that test catches.
+    `role` is deliberately absent: it is never settable via the API
+    (plan A1) and defaults to `user` on the model. A payload containing
+    `role` is silently ignored — DRF drops undeclared fields.
     """
 
     email = serializers.EmailField(validators=[UniqueValidator(queryset=CustomUser.objects.all())])
     full_name = serializers.CharField(max_length=150)
     password = serializers.CharField(write_only=True)
     password2 = serializers.CharField(write_only=True)
-    role = serializers.ChoiceField(
-        choices=CustomUser.Role.choices, required=False, default=CustomUser.Role.USER
-    )
 
     def validate_password(self, value: str) -> str:
         has_letter = any(char.isalpha() for char in value)

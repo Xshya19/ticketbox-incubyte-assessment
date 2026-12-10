@@ -45,7 +45,6 @@ class RegisterView(APIView):
             email=data["email"],
             full_name=data["full_name"],
             password=data["password"],
-            role=data.get("role", "user"),
         )
         return Response(
             {**issue_tokens(user), "user": UserSerializer(user).data},
