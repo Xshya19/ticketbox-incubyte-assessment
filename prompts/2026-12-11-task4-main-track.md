@@ -166,7 +166,7 @@ EventDetailPage,SearchFilters,LoginPage,RegisterPage,api-client}.test.ts(x)`,
 ## Manual verification evidence
 
 Setup: PostgreSQL 16 running; backend dev server
-`DATABASE_URL=postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox
+`DATABASE_URL=postgres://ticketbox:<redacted>@localhost:5432/ticketbox
 .venv/bin/python manage.py runserver 8000`; frontend Vite dev on `:5173`
 with `VITE_API_URL=http://localhost:8080/api`, served to the browser through a
 temporary same-origin reverse proxy on `:8080` (`/api` → `:8000`, else → `:5173`)

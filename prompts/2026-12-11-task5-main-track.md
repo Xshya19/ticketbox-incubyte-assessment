@@ -229,7 +229,7 @@ with two blank lines and exactly
 ## Manual verification evidence
 
 Method: real backend dev server
-(`DATABASE_URL=postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox
+(`DATABASE_URL=postgres://ticketbox:<redacted>@localhost:5432/ticketbox
 .venv/bin/python manage.py runserver 8000`) + Vite dev server
 (`npm run dev`, port 5173), driven by a scripted Playwright Chromium
 journey (`/tmp/phase5-verify.cjs`, kept out of the repo as scratch).
