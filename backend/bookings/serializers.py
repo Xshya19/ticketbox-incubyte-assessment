@@ -8,23 +8,8 @@ field is used instead (BR-2).
 from rest_framework import serializers
 
 from bookings.models import Booking
+from core.serializers import StrictIntegerField
 from events.models import Event
-
-
-class StrictIntegerField(serializers.Field):
-    """An integer field that rejects bool, str, float and None.
-
-    ``type(data) is int`` (not ``isinstance``) excludes ``bool``, which
-    is a subclass of ``int``.
-    """
-
-    def to_internal_value(self, data):
-        if type(data) is not int:
-            raise serializers.ValidationError("Must be an integer.")
-        return data
-
-    def to_representation(self, value):
-        return value
 
 
 class BookingEventSerializer(serializers.ModelSerializer):

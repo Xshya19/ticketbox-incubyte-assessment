@@ -9,6 +9,7 @@ sets it equal to ``seats_available`` at creation.
 
 from rest_framework import serializers
 
+from core.serializers import StrictIntegerField
 from core.validators import validate_event_code
 from events.models import Event
 
@@ -58,24 +59,6 @@ class EventSerializer(serializers.ModelSerializer):
         code = value.upper()
         validate_event_code(code)
         return code
-
-
-class StrictIntegerField(serializers.Field):
-    """An integer field that rejects bool, str, float and None.
-
-    ``type(data) is int`` (not ``isinstance``) excludes ``bool``, which
-    is a subclass of ``int``. Same rule as the booking tickets field
-    (``bookings/serializers.py``); kept local so events does not
-    depend on bookings.
-    """
-
-    def to_internal_value(self, data):
-        if type(data) is not int:
-            raise serializers.ValidationError("Must be an integer.")
-        return data
-
-    def to_representation(self, value):
-        return value
 
 
 class AddSeatsSerializer(serializers.Serializer):
