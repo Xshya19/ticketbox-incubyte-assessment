@@ -8,12 +8,14 @@ update/delete.
 """
 
 from rest_framework import mixins, viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from core.permissions import IsAdminRole
+from events.filters import EventSearchSerializer
 from events.serializers import EventSerializer
-from events.services import create_event, get_event_or_404, list_upcoming_events
+from events.services import create_event, get_event_or_404, list_upcoming_events, search_events
 
 
 class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
@@ -44,3 +46,10 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
     def retrieve(self, request, *args, **kwargs):
         event = get_event_or_404(self.kwargs["id"])
         return Response(EventSerializer(event).data)
+
+    @action(detail=False, methods=["get"], url_path="search")
+    def search(self, request, *args, **kwargs):
+        serializer = EventSearchSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        page = self.paginate_queryset(search_events(serializer.validated_data))
+        return self.get_paginated_response(EventSerializer(page, many=True).data)

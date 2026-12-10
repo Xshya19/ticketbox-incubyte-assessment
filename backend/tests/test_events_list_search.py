@@ -54,9 +54,7 @@ SEARCH_URL = "/api/events/search"
 
 
 def _seed_search_events():
-    _make_event(
-        "SRCH-ROCK", days=10, name="Rock Night Live", ticket_price="1500.00"
-    )
+    _make_event("SRCH-ROCK", days=10, name="Rock Night Live", ticket_price="1500.00")
     _make_event(
         "SRCH-JAZZ",
         days=20,
@@ -165,9 +163,7 @@ def test_search_combines_filters_with_and(api_client):
     client = _user_client(api_client)
     _seed_search_events()
 
-    response = client.get(
-        SEARCH_URL, {"q": "rock", "category": "concert", "min_price": "1000"}
-    )
+    response = client.get(SEARCH_URL, {"q": "rock", "category": "concert", "min_price": "1000"})
 
     assert response.status_code == 200
     assert _search_codes(response) == ["SRCH-ROCK"]

@@ -11,6 +11,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from core.exceptions import DomainError
+from events.filters import apply_search_filters
 from events.models import Event
 
 # Plan A7: a 1-minute grace for clock skew on the future-date rule.
@@ -90,3 +91,34 @@ def get_event_or_404(event_id):
             f"Event with id '{event_id}' does not exist.",
             status=404,
         ) from None
+
+
+def search_events(params):
+    """Search queryset for validated params (plan A2/A3).
+
+    No date params → upcoming events only. With a date range the
+    upcoming-only filter is dropped, so past events in range are
+    returned. Cross-field rules raise ``DomainError``: ``INVALID_DATE``
+    when ``date_from > date_to`` (§5.4), ``VALIDATION_ERROR`` when
+    ``min_price > max_price``.
+    """
+    date_from = params.get("date_from")
+    date_to = params.get("date_to")
+    if date_from and date_to and date_from > date_to:
+        raise DomainError(
+            "INVALID_DATE",
+            "date_from must not be after date_to.",
+            details={"date_from": ["date_from must not be after date_to."]},
+        )
+    min_price = params.get("min_price")
+    max_price = params.get("max_price")
+    if min_price is not None and max_price is not None and min_price > max_price:
+        raise DomainError(
+            "VALIDATION_ERROR",
+            "Validation failed.",
+            details={"min_price": ["min_price must not be above max_price."]},
+        )
+    base = Event.objects.all()
+    if not date_from and not date_to:
+        base = list_upcoming_events()
+    return apply_search_filters(base, params)
