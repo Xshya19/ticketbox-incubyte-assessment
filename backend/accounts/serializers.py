@@ -21,6 +21,13 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class LoginSerializer(serializers.Serializer):
+    """Login input: email + password, nothing else."""
+
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)
+
+
 class RegisterSerializer(serializers.Serializer):
     """Registration input.
 

@@ -5,13 +5,30 @@ service, and render the response. Error bodies use the TicketBox envelope
 ``{"code", "message", "details?"}``.
 """
 
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenBackendError, TokenError
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 
-from accounts.serializers import RegisterSerializer, UserSerializer
-from accounts.services import issue_tokens, register_user
+from accounts.serializers import LoginSerializer, RegisterSerializer, UserSerializer
+from accounts.services import authenticate_user, issue_tokens, register_user
+
+INVALID_CREDENTIALS_MESSAGE = "Email or password is incorrect."
+INVALID_TOKEN_MESSAGE = "Token is invalid or expired."
+
+
+def _validation_error(serializer) -> Response:
+    return Response(
+        {
+            "code": "VALIDATION_ERROR",
+            "message": "Validation failed.",
+            "details": serializer.errors,
+        },
+        status=400,
+    )
 
 
 class RegisterView(APIView):
@@ -22,14 +39,7 @@ class RegisterView(APIView):
     def post(self, request: Request) -> Response:
         serializer = RegisterSerializer(data=request.data)
         if not serializer.is_valid():
-            return Response(
-                {
-                    "code": "VALIDATION_ERROR",
-                    "message": "Validation failed.",
-                    "details": serializer.errors,
-                },
-                status=400,
-            )
+            return _validation_error(serializer)
         data = serializer.validated_data
         user = register_user(
             email=data["email"],
@@ -41,3 +51,58 @@ class RegisterView(APIView):
             {**issue_tokens(user), "user": UserSerializer(user).data},
             status=201,
         )
+
+
+class LoginView(APIView):
+    """POST /api/auth/login — public.
+
+    Bad credentials return 400 INVALID_CREDENTIALS with one generic
+    message for both unknown-email and wrong-password (no user
+    enumeration). SimpleJWT's TokenObtainPairView returns 401 here, so
+    this is a thin wrapper that converts it to the friendlier contract.
+    """
+
+    permission_classes = [AllowAny]
+
+    def post(self, request: Request) -> Response:
+        serializer = LoginSerializer(data=request.data)
+        if not serializer.is_valid():
+            return _validation_error(serializer)
+        user = authenticate_user(
+            email=serializer.validated_data["email"],
+            password=serializer.validated_data["password"],
+        )
+        if user is None:
+            return Response(
+                {
+                    "code": "INVALID_CREDENTIALS",
+                    "message": INVALID_CREDENTIALS_MESSAGE,
+                },
+                status=400,
+            )
+        return Response({**issue_tokens(user), "user": UserSerializer(user).data})
+
+
+class RefreshView(APIView):
+    """POST /api/auth/refresh — public. Exchanges a refresh token for a
+    new access token. An invalid or expired refresh token is 401
+    INVALID_TOKEN."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request: Request) -> Response:
+        serializer = TokenRefreshSerializer(data=request.data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except (TokenError, TokenBackendError, AuthenticationFailed):
+            # SimpleJWT raises TokenBackendError for malformed/expired
+            # tokens, TokenError for wrong-type tokens, and
+            # AuthenticationFailed (InvalidToken) for the rest. All of
+            # them are one contract error here: 401 INVALID_TOKEN.
+            return Response(
+                {"code": "INVALID_TOKEN", "message": INVALID_TOKEN_MESSAGE},
+                status=401,
+            )
+        except ValidationError:
+            return _validation_error(serializer)
+        return Response({"access": serializer.validated_data["access"]})

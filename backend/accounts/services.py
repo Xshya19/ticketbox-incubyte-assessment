@@ -4,10 +4,21 @@ Views never touch the ORM; serializers own validation and
 representation. Everything here is a plain function over the model.
 """
 
+from django.contrib.auth import authenticate
 from django.db import transaction
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts.models import CustomUser
+
+
+def authenticate_user(*, email: str, password: str) -> CustomUser | None:
+    """Return the user for valid credentials, else None.
+
+    One generic None for both unknown-email and wrong-password: the view
+    reports the same message either way (no user enumeration).
+    """
+    user = authenticate(username=email, password=password)
+    return user if isinstance(user, CustomUser) else None
 
 
 def register_user(

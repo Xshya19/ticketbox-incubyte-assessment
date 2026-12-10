@@ -43,6 +43,7 @@ def _user(email="aayush@example.com"):
         email=email, full_name="Aayush Tiwari", password="Passw0rd!"
     )
 
+
 VALID_PAYLOAD = {
     "email": "aayush@example.com",
     "full_name": "Aayush Tiwari",
