@@ -1,27 +1,37 @@
-# TicketBox Test Report — Phase 6 fix round 1
+# TicketBox Test Report — Phase 7 (final)
 
-- **Date:** 2026-12-11 (IST); 2026-12-10 22:06 UTC
-- **Commit:** `82c4934` (`fix: correct deploy doc CORS step reference`)
-  — the final code head of this fix round; this report itself lands in
-  the following `docs:` commit, as in Phase 6.
+- **Date:** 2026-12-11 (IST); 2026-12-10 22:37 UTC
+- **Commit:** `6e2ee5e` (`docs: complete README with screenshots, test report and My AI Usage`)
+  — the final code head of Phase 7; this report itself lands in the
+  following `docs:` commit, as in Phase 6. The two commits after it
+  (prompts audit + Phase 7 transcript) touch `prompts/` only and change
+  no code.
 - **Branch:** `main`
 - **Environment:** Ubuntu 24.04, Python 3.12.3, Node v24.22.1, npm 10.9.4,
   PostgreSQL 16 (native, role + databases `ticketbox` / `ticketbox_test`,
   seeded with 12 demo events), Django runserver on :8000 + Vite dev on
   :5173 for E2E. The dev database held the 12 seeded demo events (11
-  upcoming, 1 past hidden) at run time.
+  upcoming, 1 past hidden) plus the throwaway screenshot user
+  (`shots@ticketbox.dev`: 1 confirmed + 1 cancelled booking on
+  TB-2026-002, 178 seats left) at run time.
 
 ## Summary
 
 | Suite | Run | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| Backend (pytest) | 162 | 162 | 0 | 0 |
+| Backend (pytest) | 166 | 166 | 0 | 0 |
 | Frontend (Vitest) | 66 | 66 | 0 | 0 |
 | E2E (Playwright, chromium) | 17 | 17 | 0 | 0 |
-| **Total** | **245** | **245** | **0** | **0** |
+| **Total** | **249** | **249** | **0** | **0** |
 
-- Backend coverage: **99%** overall (2331 statements, 15 missed).
-- `ruff check` — clean. `ruff format --check` — 59 files formatted, clean.
+- Backend coverage: **99%** overall (2370 statements, 17 missed, `--cov=.`).
+  The `--cov-fail-under=90` gate passes (98.84% on the pytest.ini
+  `--cov` scope, which covers the app packages only).
+- Frontend coverage: **80.26% statements / 73.97% branches / 75.13%
+  functions / 82.88% lines** (first measurement ever — coverage tooling
+  `@vitest/coverage-v8 ^5.1.2` was added in Phase 7; gate ≥ 70% met on
+  all four metrics, no new tests were needed).
+- `ruff check` — clean. `ruff format --check` — 60 files formatted, clean.
 - `mypy` — clean, no issues in 42 source files.
 - Frontend `npm run build` (`tsc -b && vite build`) — clean.
 - Frontend `npm run lint` (eslint) — clean, exit 0.
@@ -31,15 +41,14 @@
   After the run the dev database was verified back to 11 upcoming
   events with no leftover `E2E-*` / `ADM-*` test data.
 
-## Backend — 162 passed, 99% coverage
+## Backend — 166 passed, 99% coverage
 
-Command: `cd backend && .venv/bin/python -m pytest --cov
---cov-report=term-missing -q` → `162 passed in 78.20s`.
+Command: `cd backend && DATABASE_URL=postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox .venv/bin/python -m pytest --cov=. --cov-report=term-missing -q -p no:cacheprovider` → `166 passed in 81.06s`.
 
 Per-module coverage (`coverage report -m`):
 
 | Module | Stmts | Miss | Cover | Missing |
-|---|---:|---:|---:|---|
+|---|---:|---:|---:|---:|
 | accounts/__init__.py | 0 | 0 | 100% | |
 | accounts/management/__init__.py | 0 | 0 | 100% | |
 | accounts/management/commands/__init__.py | 0 | 0 | 100% | |
@@ -62,7 +71,7 @@ Per-module coverage (`coverage report -m`):
 | config/__init__.py | 0 | 0 | 100% | |
 | config/asgi.py | 4 | 0 | 100% | |
 | config/pagination.py | 42 | 3 | 93% | 33, 48, 57 |
-| config/settings.py | 26 | 0 | 100% | |
+| config/settings.py | 28 | 0 | 100% | |
 | config/urls.py | 5 | 0 | 100% | |
 | config/wsgi.py | 4 | 0 | 100% | |
 | core/__init__.py | 0 | 0 | 100% | |
@@ -82,48 +91,123 @@ Per-module coverage (`coverage report -m`):
 | events/services.py | 75 | 0 | 100% | |
 | events/urls.py | 5 | 0 | 100% | |
 | events/views.py | 62 | 0 | 100% | |
+| manage.py | 11 | 2 | 82% | 13-14 |
 | tests/conftest.py | 5 | 0 | 100% | |
 | tests/test_add_seats.py | 105 | 0 | 100% | |
 | tests/test_auth.py | 196 | 1 | 99% | 35 |
-| tests/test_booking.py | 217 | 2 | 99% | 21–22 |
+| tests/test_booking.py | 217 | 2 | 99% | 21-22 |
 | tests/test_booking_concurrency.py | 131 | 0 | 100% | |
-| tests/test_cancellation.py | 104 | 2 | 98% | 20–21 |
+| tests/test_cancellation.py | 104 | 2 | 98% | 20-21 |
 | tests/test_cors.py | 23 | 0 | 100% | |
 | tests/test_error_envelope.py | 90 | 0 | 100% | |
 | tests/test_events_create.py | 166 | 0 | 100% | |
-| tests/test_events_list_search.py | 212 | 2 | 99% | 26–27 |
+| tests/test_events_list_search.py | 212 | 2 | 99% | 26-27 |
 | tests/test_events_update_delete.py | 151 | 0 | 100% | |
 | tests/test_make_admin.py | 19 | 0 | 100% | |
 | tests/test_models.py | 43 | 0 | 100% | |
 | tests/test_pagination.py | 97 | 0 | 100% | |
 | tests/test_scaffold.py | 25 | 0 | 100% | |
 | tests/test_seed_demo.py | 62 | 0 | 100% | |
-| **TOTAL** | **2331** | **15** | **99%** | |
+| tests/test_settings_security.py | 26 | 0 | 100% | |
+| **TOTAL** | **2370** | **17** | **99%** | |
 
-Backend behaviour changed in this fix round (unlike Phase 6, where it
-did not): the paginator now rejects an empty `?page=` with DRF's 404
-instead of coercing it to page 1 and returning 200 with empty
-`results` (`backend/config/pagination.py`). The E28 behaviour is
-unchanged: an out-of-range numeric page still returns 200 with empty
-`results` and the true `count`. The three uncovered lines in
-`config/pagination.py` are defensive branches: line 33 (`page=last`,
-no test exercises it), line 48 (a missing `page` param reaching the
-fallback, which cannot happen — `super()` would not have raised) and
-line 57 (a falsy page size reaching the fallback, likewise
-unreachable — `super()` validates the page size first).
+Backend behaviour changed in Phase 7 (the only behaviour change in
+this phase): with `DEBUG=False` and no `SECRET_KEY` environment
+variable, Django now fails fast at startup with
+`ImproperlyConfigured` (`backend/config/settings.py`); the dev default
+remains usable only with `DEBUG=True`. The new
+`tests/test_settings_security.py` (4 tests, subprocess `manage.py
+check` in each combination) pins it; `config/settings.py` stays at
+100% because the fail-fast raise is covered by the subprocess test and
+marked `# pragma: no cover` for the in-process measurement. The Render
+path is unaffected: `render.yaml` sets `DEBUG: "False"` and prompts for
+`SECRET_KEY` (`sync: false`), so the variable is present at deploy
+time — verified directly (`manage.py check` exits 1 without the key,
+0 with it). `manage.py` lines 13-14 (the `__main__` entry point) are
+uncovered, as in any Django project; they are not application code.
 
-## Frontend — 66 passed (14 files)
+### Concurrency proof — 5 consecutive runs
+
+`backend/tests/test_booking_concurrency.py` (7 tests, including the
+strict `test_ten_parallel_bookings_for_five_seats_exactly_five_succeed`
+— exactly 5 successes, exactly 5 `SEATS_UNAVAILABLE` failures, never
+negative seats), run 5 times in a row, unweakened:
+
+| Run | Result |
+|---|---|
+| 1 | 7 passed in 22.97s |
+| 2 | 7 passed in 23.10s |
+| 3 | 7 passed in 22.73s |
+| 4 | 7 passed in 22.77s |
+| 5 | 7 passed in 23.21s |
+
+5/5 green.
+
+## Frontend — 66 passed (14 files), coverage 80.26% statements
 
 Command: `cd frontend && npm test` (Vitest run) →
 `Test Files 14 passed (14)`, `Tests 66 passed (66)`.
 
-No frontend app code changed in this fix round; the E2E specs were
-hardened (see below).
+Coverage command: `npm run test:coverage` (`vitest run --coverage`,
+`@vitest/coverage-v8 ^5.1.2`) →
+**All files: 80.26% statements, 73.97% branches, 75.13% functions,
+82.88% lines** — above the 70% gate on every metric.
+
+Per-file coverage (v8):
+
+| File | % Stmts | % Branch | % Funcs | % Lines | Uncovered |
+|---|---:|---:|---:|---:|---|
+| src/App.tsx | 100 | 25 | 100 | 100 | 31-39 |
+| src/api/auth.ts | 0 | 100 | 0 | 0 | 22-38 |
+| src/api/bookings.ts | 0 | 0 | 0 | 0 | 9-18 |
+| src/api/client.ts | 95.23 | 75 | 100 | 95.12 | 43, 65 |
+| src/api/events.ts | 16.66 | 42.1 | 9.09 | 13.63 | 54-135, 153-154 |
+| src/auth/AuthContext.tsx | 79.59 | 66.66 | 81.81 | 80.85 | 63-67, 103-106 |
+| src/auth/context.ts | 100 | 100 | 100 | 100 | |
+| src/components/AddSeatsControl.tsx | 100 | 100 | 100 | 100 | |
+| src/components/AdminEventForm.tsx | 88.88 | 84.61 | 88.88 | 89.47 | 171, 181, 186, 194, 372 |
+| src/components/AdminRoute.tsx | 84.61 | 81.81 | 100 | 90 | 17 |
+| src/components/BookingCard.tsx | 100 | 87.5 | 100 | 100 | 40 |
+| src/components/BookingConfirmation.tsx | 100 | 100 | 100 | 100 | |
+| src/components/ConfirmModal.tsx | 43.75 | 30.43 | 66.66 | 40.74 | 36-55 |
+| src/components/EmptyState.tsx | 100 | 100 | 100 | 100 | |
+| src/components/EventCard.tsx | 91.66 | 95.65 | 100 | 90.9 | 36 |
+| src/components/Pagination.tsx | 77.77 | 100 | 66.66 | 71.42 | 18, 29 |
+| src/components/ProtectedRoute.tsx | 83.33 | 75 | 100 | 80 | 16 |
+| src/components/SearchFilters.tsx | 86.27 | 80.55 | 81.81 | 95.45 | 159-176 |
+| src/components/Skeleton.tsx | 100 | 100 | 100 | 100 | |
+| src/components/TicketPicker.tsx | 92.85 | 90 | 100 | 92.3 | 22-23 |
+| src/components/Toast.tsx | 78.57 | 100 | 62.5 | 90 | 25 |
+| src/hooks/useAddSeats.ts | 85.71 | 100 | 75 | 85.71 | 22 |
+| src/hooks/useAuth.ts | 75 | 50 | 100 | 100 | 6 |
+| src/hooks/useBookTicket.ts | 100 | 100 | 100 | 100 | |
+| src/hooks/useCancelBooking.ts | 88.88 | 100 | 75 | 88.88 | 24 |
+| src/hooks/useEvents.ts | 100 | 75 | 100 | 100 | 13 |
+| src/hooks/useMyBookings.ts | 100 | 100 | 100 | 100 | |
+| src/hooks/useSearch.ts | 66.66 | 100 | 33.33 | 100 | |
+| src/hooks/useToast.ts | 80 | 50 | 100 | 100 | 11 |
+| src/pages/AdminPage.tsx | 75.86 | 75 | 69.23 | 78.57 | 39-41, 97-108, 216 |
+| src/pages/DashboardPage.tsx | 64.28 | 91.66 | 40 | 64.28 | 20-21, 24-25, 54 |
+| src/pages/EventDetailPage.tsx | 80 | 81.08 | 57.14 | 85.71 | 47-59, 93, 177 |
+| src/pages/LoginPage.tsx | 100 | 66.66 | 100 | 100 | 57-77 |
+| src/pages/MyBookingsPage.tsx | 73.68 | 61.11 | 57.14 | 82.35 | 55-66, 100 |
+| src/pages/RegisterPage.tsx | 100 | 75 | 100 | 100 | 86-126 |
+| src/utils/formErrors.ts | 71.42 | 47.05 | 100 | 81.81 | 14, 24 |
+| src/utils/format.ts | 100 | 50 | 100 | 100 | 27-28 |
+| tests/test-utils.tsx | 100 | 100 | 100 | 100 | |
+
+Thinnest files: `src/api/auth.ts` and `src/api/bookings.ts` (0% — thin
+wrappers exercised only through the components that call them, and
+through E2E), `src/api/events.ts` (16.66% statements — the same reason;
+the query functions are covered by page tests only where a page test
+drives them), and `src/components/ConfirmModal.tsx` (43.75% — its
+confirm/cancel paths are exercised by E2E, not by a Vitest test). The
+gate is met, so no coverage-chasing tests were added in Phase 7.
 
 ## E2E — 17 passed, 0 skipped
 
 Command: `cd frontend && npm run e2e` (Playwright, chromium) →
-`17 passed (49.1s)`.
+`17 passed (45.9s)`.
 
 `tests/e2e/ticketbox.spec.ts` — 6/6 scenarios green:
 
@@ -158,41 +242,44 @@ Command: `cd frontend && npm run e2e` (Playwright, chromium) →
 
 ## Skipped tests
 
-None. E28 is un-skipped and passing since the E28 fix; no test in
-any suite is skipped in this round.
+None. No test in any suite is skipped.
 
 ## Polish verification (browser evidence)
 
 - **Skeletons, empty states, error + Retry, reduced motion:**
   unchanged from Phase 6; re-verified green by the E2E suite above.
-- **Focus-visible:** the hardened tab walk (unique per-element keys,
-  top-of-page start, 200-stop cap with wrap-around end) passes on
-  dashboard, detail and login — every interactive element shows a
-  visible ring.
+- **Focus-visible:** the hardened tab walk passes on dashboard, detail
+  and login — every interactive element shows a visible ring.
 - **Lighthouse — dashboard, authenticated** (production preview build,
   backend running): **performance 97, accessibility 100** (targets
-  ≥ 85 / ≥ 95 met). This replaces the Phase 6 numbers, which measured
-  the login page. Commands used:
-  ```bash
-  cd frontend && npm run build
-  npm run preview -- --port 5173 --strictPort   # backend runserver on :8000
-  # Temporary Playwright script (.lh-login.tmp.mjs, deleted after the
-  # run): chromium.launchPersistentContext with
-  # --remote-debugging-port=9222, log in as admin@ticketbox.dev /
-  # Admin@123, wait for the dashboard grid, hold the browser open.
-  npx -y lighthouse http://localhost:5173/ --port=9222 \
-    --only-categories=performance,accessibility \
-    --output=json --output-path=/tmp/lh-dashboard.json
-  ```
-  Proof the dashboard (not the login page) was measured: the report's
-  network log shows the dashboard's authenticated fetches
-  (`/api/events?page=1&page_size=10` and `/api/auth/refresh`) and the
-  final URL stayed at `/`. Key metrics: first contentful paint 0.8 s,
-  largest contentful paint 2.6 s, total blocking time 70 ms,
-  cumulative layout shift 0.001, speed index 0.8 s.
-- **Screenshots:** `.superpowers/sdd/plan/phase6-shots/` —
-  `dashboard-360.png`, `dashboard-768.png`, `dashboard-1280.png`,
-  `detail-360.png`, `login-360.png` (re-generated by the E2E run).
+  ≥ 85 / ≥ 95 met). Not re-run in Phase 7: the only behaviour change
+  in this phase is the `SECRET_KEY` hardening, which does not touch the
+  frontend, so the Phase 6 fix-round-1 numbers stand. (Phase 6 method:
+  temporary Playwright login script, `npx lighthouse
+  http://localhost:5173/ --port=9222
+  --only-categories=performance,accessibility`; network log showed the
+  dashboard's authenticated fetches and the final URL stayed at `/`;
+  FCP 0.8 s, LCP 2.6 s, TBT 70 ms, CLS 0.001, SI 0.8 s.)
+- **Screenshots:** `docs/screenshots/` — 8 fresh Phase 7 captures
+  against the local stack (dashboard, event detail with confirm modal,
+  concert-filtered search, My Bookings with confirmed + cancelled
+  bookings, admin table, add-event form with validation messages,
+  login, mobile dashboard at 390px). Every image was inspected
+  visually. Capture script: `/tmp/capture-shots.mjs` (scratch, not
+  committed).
+
+## Fresh-clone verification
+
+The README setup was followed verbatim in a scratch clone
+(`/tmp/ticketbox-fresh-clone`, since deleted) at commit `6e2ee5e`,
+with the single recorded deviation of a scratch database
+(`ticketbox_clone` instead of `ticketbox`, so the dev database was
+untouched): fresh `python3 -m venv` + `pip install -r
+requirements-dev.txt`, `migrate`, `SEED_DEMO=true python manage.py
+seed_demo` (`Seeded admin admin@ticketbox.dev and 12 events.`),
+`npm ci`, backend 166 passed, frontend 66 passed, build + lint clean,
+E2E 17 passed, and the dashboard loaded in a browser with zero
+console/page errors. No README fix was needed.
 
 ## Not verified
 
@@ -202,5 +289,4 @@ any suite is skipped in this round.
 - **Live deployment:** none attempted (no Render/Vercel accounts).
   `render.yaml`, `frontend/vercel.json` and `docs/deploy.md` are
   prepared and validated only (YAML/JSON parse; WSGI path
-  `config.wsgi:application` verified in the repo). The `docs/deploy.md`
-  CORS step reference was corrected in this round (step 5 → step 4).
+  `config.wsgi:application` verified in the repo).
