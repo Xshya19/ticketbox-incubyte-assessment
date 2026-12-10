@@ -15,7 +15,14 @@ from rest_framework.response import Response
 from core.permissions import IsAdminRole
 from events.filters import EventSearchSerializer
 from events.serializers import EventSerializer
-from events.services import create_event, get_event_or_404, list_upcoming_events, search_events
+from events.services import (
+    create_event,
+    delete_event,
+    get_event_or_404,
+    list_upcoming_events,
+    search_events,
+    update_event,
+)
 
 
 class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
@@ -53,3 +60,15 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
         page = self.paginate_queryset(search_events(serializer.validated_data))
         return self.get_paginated_response(EventSerializer(page, many=True).data)
+
+    def update(self, request, *args, **kwargs):
+        event = get_event_or_404(self.kwargs["id"])
+        serializer = EventSerializer(event, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        event = update_event(event, **serializer.validated_data)
+        return Response(EventSerializer(event).data)
+
+    def destroy(self, request, *args, **kwargs):
+        event = get_event_or_404(self.kwargs["id"])
+        delete_event(event)
+        return Response(status=204)

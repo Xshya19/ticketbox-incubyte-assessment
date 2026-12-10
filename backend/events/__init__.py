@@ -1,4 +1,4 @@
 """TicketBox events app.
 
-Phase 0 scaffold: package only; models, views and services land in Phases 1-3.
+Phase 2: Event model, CRUD + search endpoints and the dev seed command.
 """

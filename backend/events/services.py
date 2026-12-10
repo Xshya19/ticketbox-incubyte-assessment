@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from bookings.models import Booking
 from core.exceptions import DomainError
 from events.filters import apply_search_filters
 from events.models import Event
@@ -122,3 +123,59 @@ def search_events(params):
     if not date_from and not date_to:
         base = list_upcoming_events()
     return apply_search_filters(base, params)
+
+
+def update_event(event, **fields):
+    """Full update of an event (PUT).
+
+    Same rules as create: the date must stay in the future (A7,
+    ``INVALID_DATE``) and the code must stay unique (A6/BR-1,
+    ``EVENT_CODE_EXISTS`` — the event's own code is allowed). When
+    ``seats_available`` changes, ``total_seats`` moves by the same
+    delta so sold seats (``total - available``) are preserved.
+    """
+    code = fields.get("code", event.code).upper()
+    date_time = fields.get("date_time", event.date_time)
+    if date_time < timezone.now() - PAST_DATE_GRACE:
+        raise DomainError(
+            "INVALID_DATE",
+            PAST_DATE_MESSAGE,
+            details={"date_time": [PAST_DATE_MESSAGE]},
+        )
+    if Event.objects.filter(code=code).exclude(id=event.id).exists():
+        raise DomainError(
+            "EVENT_CODE_EXISTS",
+            DUPLICATE_CODE_MESSAGE.format(code=code),
+            details={"code": [DUPLICATE_CODE_DETAIL]},
+        )
+    new_seats = fields.get("seats_available", event.seats_available)
+    old_seats = event.seats_available
+    try:
+        with transaction.atomic():
+            for name, value in fields.items():
+                setattr(event, name, value)
+            event.code = code
+            event.total_seats += new_seats - old_seats
+            event.save()
+    except IntegrityError:
+        raise DomainError(
+            "EVENT_CODE_EXISTS",
+            DUPLICATE_CODE_MESSAGE.format(code=code),
+            details={"code": [DUPLICATE_CODE_DETAIL]},
+        ) from None
+    return event
+
+
+def delete_event(event):
+    """Delete an event, unless it has confirmed bookings (A8).
+
+    Raises ``DomainError`` ``HAS_CONFIRMED_BOOKINGS`` when confirmed
+    bookings exist; events with only cancelled bookings delete cleanly.
+    """
+    if Booking.objects.filter(event=event, status=Booking.Status.CONFIRMED).exists():
+        raise DomainError(
+            "HAS_CONFIRMED_BOOKINGS",
+            "This event has confirmed bookings and cannot be deleted.",
+            status=400,
+        )
+    event.delete()

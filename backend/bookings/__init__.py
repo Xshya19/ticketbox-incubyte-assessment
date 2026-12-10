@@ -1,4 +1,5 @@
 """TicketBox bookings app.
 
-Phase 0 scaffold: package only; models, views and services land in Phases 1-3.
+Phase 2: the Booking model only (needed by the event delete guard);
+booking endpoints and services land in Phase 3.
 """

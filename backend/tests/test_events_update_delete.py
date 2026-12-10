@@ -73,6 +73,7 @@ def _error(response):
 def _make_booking(event, user, status="confirmed"):
     from bookings.models import Booking
 
+    event.refresh_from_db()  # ticket_price is a Decimal only after reload
     return Booking.objects.create(
         user=user,
         event=event,
@@ -144,9 +145,7 @@ def test_update_rejects_past_date(api_client):
 
     response = client.put(
         f"{EVENTS_URL}/{event.id}",
-        _update_payload(
-            event, date_time=(timezone.now() - timedelta(days=1)).isoformat()
-        ),
+        _update_payload(event, date_time=(timezone.now() - timedelta(days=1)).isoformat()),
         format="json",
     )
 
@@ -190,9 +189,7 @@ def test_update_unknown_id_is_404(api_client):
     client, _ = _authed_client(api_client, "admin@example.com", "admin")
     event = _make_event()
 
-    response = client.put(
-        f"{EVENTS_URL}/{uuid.uuid4()}", _update_payload(event), format="json"
-    )
+    response = client.put(f"{EVENTS_URL}/{uuid.uuid4()}", _update_payload(event), format="json")
 
     assert response.status_code == 404
     assert _error(response)["code"] == "EVENT_NOT_FOUND"
