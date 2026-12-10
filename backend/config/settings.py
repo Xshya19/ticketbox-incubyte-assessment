@@ -10,11 +10,22 @@ from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-dev-only-change-me-in-production")
 DEBUG = os.environ.get("DEBUG", "True") == "True"
+
+# The dev-default SECRET_KEY is usable only when DEBUG is True (local
+# dev). In production (DEBUG=False) a SECRET_KEY must come from the
+# environment — starting without one fails fast instead of silently
+# running with an insecure, publicly known key. The raise is exercised
+# by backend/tests/test_settings_security.py via a subprocess, so it is
+# invisible to in-process coverage measurement.
+SECRET_KEY = os.environ.get("SECRET_KEY")
+if not DEBUG and not SECRET_KEY:  # pragma: no cover - subprocess-tested
+    raise ImproperlyConfigured("SECRET_KEY must be set in the environment when DEBUG is False.")
+SECRET_KEY = SECRET_KEY or "django-insecure-dev-only-change-me-in-production"
 
 ALLOWED_HOSTS = [
     host.strip()
