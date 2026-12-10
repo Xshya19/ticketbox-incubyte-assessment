@@ -54,4 +54,14 @@ describe('BookingCard', () => {
       screen.queryByRole('button', { name: 'Cancel' }),
     ).not.toBeInTheDocument()
   })
+
+  it('renders ticket count and total price as separate elements, with no middle-dot separator', () => {
+    renderWithProviders(
+      <BookingCard booking={makeBooking()} onCancel={() => {}} />,
+    )
+    const tickets = screen.getByText(/2 tickets/)
+    const price = screen.getByText('₹3,000')
+    expect(tickets.closest('p')).not.toBe(price.closest('p'))
+    expect(tickets.textContent).not.toContain('₹')
+  })
 })

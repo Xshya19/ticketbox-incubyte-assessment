@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import AdminRoute from '../src/components/AdminRoute'
@@ -25,11 +25,12 @@ vi.mock('../src/api/events', async (importOriginal) => {
 })
 
 import { useAuth } from '../src/hooks/useAuth'
-import { deleteEvent, listEvents } from '../src/api/events'
+import { addSeats, deleteEvent, listEvents } from '../src/api/events'
 
 const mockedUseAuth = vi.mocked(useAuth)
 const mockedListEvents = vi.mocked(listEvents)
 const mockedDeleteEvent = vi.mocked(deleteEvent)
+const mockedAddSeats = vi.mocked(addSeats)
 
 function authValue(role: 'admin' | 'user'): AuthContextValue {
   return {
@@ -134,6 +135,90 @@ describe('AdminPage', () => {
       await screen.findByText(
         'This event has confirmed bookings and cannot be deleted.',
       ),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the counts row: total, upcoming and tickets sold', async () => {
+    mockedUseAuth.mockReturnValue(authValue('admin'))
+    mockedListEvents.mockResolvedValue(
+      pagedResults(
+        [
+          makeEvent(),
+          makeEvent({
+            id: '55555555-5555-5555-5555-555555555555',
+            code: 'EVT-0002',
+            name: 'Jazz Evening',
+            seats_available: 10,
+            total_seats: 50,
+          }),
+        ],
+        2,
+      ),
+    )
+    renderWithProviders(
+      <AdminRoute>
+        <AdminPage />
+      </AdminRoute>,
+      { route: '/admin' },
+    )
+    await screen.findByText('Rock Night Live')
+    // Tickets sold = (100 − 42) + (50 − 10) = 98.
+    expect(screen.getByText('tickets sold').closest('p')).toHaveTextContent(
+      '98',
+    )
+    expect(screen.getByText('upcoming').closest('p')).toHaveTextContent('2')
+    expect(screen.getByText('events').closest('p')).toHaveTextContent('2')
+  })
+
+  it('AddSeatsControl shows a validation error for 0 and does not call the API', async () => {
+    const user = userEvent.setup()
+    mockedUseAuth.mockReturnValue(authValue('admin'))
+    mockedListEvents.mockResolvedValue(pagedResults([makeEvent()]))
+    mockedAddSeats.mockClear()
+    renderWithProviders(
+      <AdminRoute>
+        <AdminPage />
+      </AdminRoute>,
+      { route: '/admin' },
+    )
+    await screen.findByText('Rock Night Live')
+    await user.type(
+      screen.getByLabelText(/seats to add for rock night live/i),
+      '0',
+    )
+    await user.click(screen.getByRole('button', { name: /add seats/i }))
+    expect(
+      await screen.findByText('Enter a whole number of 1 or more.'),
+    ).toBeInTheDocument()
+    expect(mockedAddSeats).not.toHaveBeenCalled()
+  })
+
+  it('AddSeatsControl adds seats and shows the success toast', async () => {
+    const user = userEvent.setup()
+    mockedUseAuth.mockReturnValue(authValue('admin'))
+    mockedListEvents.mockResolvedValue(pagedResults([makeEvent()]))
+    mockedAddSeats.mockResolvedValue({
+      ...makeEvent(),
+      seats_available: 47,
+      total_seats: 105,
+    })
+    renderWithProviders(
+      <AdminRoute>
+        <AdminPage />
+      </AdminRoute>,
+      { route: '/admin' },
+    )
+    await screen.findByText('Rock Night Live')
+    await user.type(
+      screen.getByLabelText(/seats to add for rock night live/i),
+      '5',
+    )
+    await user.click(screen.getByRole('button', { name: /add seats/i }))
+    await waitFor(() =>
+      expect(mockedAddSeats).toHaveBeenCalledWith(makeEvent().id, 5),
+    )
+    expect(
+      await screen.findByText('Added 5 seats to Rock Night Live'),
     ).toBeInTheDocument()
   })
 })

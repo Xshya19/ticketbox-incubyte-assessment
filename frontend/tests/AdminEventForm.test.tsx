@@ -1,8 +1,13 @@
+// The edit round-trip test below only catches the UTC-vs-local bug
+// outside UTC, so pin this file to Asia/Kolkata: 13:30 UTC is 19:00 IST.
+process.env.TZ = 'Asia/Kolkata'
+
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router-dom'
 import AdminEventForm from '../src/components/AdminEventForm'
-import { renderWithProviders } from './test-utils'
+import { makeEvent, renderWithProviders } from './test-utils'
 
 vi.mock('../src/api/events', () => ({
   createEvent: vi.fn(),
@@ -10,9 +15,11 @@ vi.mock('../src/api/events', () => ({
   getEvent: vi.fn(),
 }))
 
-import { createEvent } from '../src/api/events'
+import { createEvent, getEvent, updateEvent } from '../src/api/events'
 
 const mockedCreateEvent = vi.mocked(createEvent)
+const mockedUpdateEvent = vi.mocked(updateEvent)
+const mockedGetEvent = vi.mocked(getEvent)
 
 /** Fill every field with valid values so the form submits to the API. */
 function fillValidForm() {
@@ -84,5 +91,108 @@ describe('AdminEventForm', () => {
     await user.click(submit)
     await waitFor(() => expect(submit).toBeDisabled())
     expect(mockedCreateEvent).toHaveBeenCalledTimes(1)
+  })
+
+  it('edit mode pre-fills the form and submits the original date_time unchanged when only the name changes', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    mockedUpdateEvent.mockResolvedValue({
+      ...makeEvent(),
+      name: 'Rock Night Live Edited',
+    })
+    renderWithProviders(
+      <Routes>
+        <Route
+          path="/admin/events/:id/edit"
+          element={<AdminEventForm />}
+        />
+        <Route path="/admin" element={<p>Admin page</p>} />
+      </Routes>,
+      { route: `/admin/events/${makeEvent().id}/edit` },
+    )
+    const dateInput = (await screen.findByLabelText(
+      /date and time/i,
+    )) as HTMLInputElement
+    // 13:30 UTC is 19:00 in Asia/Kolkata; the input shows local time.
+    expect(dateInput.value).toBe('2026-12-20T19:00')
+    expect(
+      (screen.getByLabelText(/event name/i) as HTMLInputElement).value,
+    ).toBe('Rock Night Live')
+    expect(
+      (screen.getByLabelText(/event code/i) as HTMLInputElement).value,
+    ).toBe('EVT-0001')
+    await user.clear(screen.getByLabelText(/event name/i))
+    await user.type(
+      screen.getByLabelText(/event name/i),
+      'Rock Night Live Edited',
+    )
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+    await waitFor(() => expect(mockedUpdateEvent).toHaveBeenCalled())
+    expect(mockedUpdateEvent).toHaveBeenCalledWith(
+      makeEvent().id,
+      expect.objectContaining({
+        code: 'EVT-0001',
+        name: 'Rock Night Live Edited',
+        date_time: '2026-12-20T13:30:00Z',
+      }),
+    )
+  })
+
+  it('shows field errors and does not submit when required fields are empty', async () => {
+    const user = userEvent.setup()
+    mockedCreateEvent.mockClear()
+    renderWithProviders(<AdminEventForm />)
+    await user.click(screen.getByRole('button', { name: /create event/i }))
+    expect(
+      await screen.findByText('Event name is required.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Venue is required.')).toBeInTheDocument()
+    expect(screen.getByText('Date and time is required.')).toBeInTheDocument()
+    expect(screen.getByText('Ticket price is required.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Seats available is required.'),
+    ).toBeInTheDocument()
+    expect(mockedCreateEvent).not.toHaveBeenCalled()
+  })
+
+  it('shows a field error instead of throwing when the date is empty', async () => {
+    const user = userEvent.setup()
+    mockedCreateEvent.mockClear()
+    renderWithProviders(<AdminEventForm />)
+    fillValidForm()
+    fireEvent.change(screen.getByLabelText(/date and time/i), {
+      target: { value: '' },
+    })
+    await user.click(screen.getByRole('button', { name: /create event/i }))
+    expect(
+      await screen.findByText('Date and time is required.'),
+    ).toBeInTheDocument()
+    expect(mockedCreateEvent).not.toHaveBeenCalled()
+  })
+
+  it('shows a field error instead of submitting 0 when price and seats are empty', async () => {
+    const user = userEvent.setup()
+    mockedCreateEvent.mockClear()
+    renderWithProviders(<AdminEventForm />)
+    fireEvent.change(screen.getByLabelText(/event code/i), {
+      target: { value: 'EVT-0001' },
+    })
+    fireEvent.change(screen.getByLabelText(/event name/i), {
+      target: { value: 'Rock Night Live' },
+    })
+    fireEvent.change(screen.getByLabelText(/venue/i), {
+      target: { value: 'Town Hall, Bhuj' },
+    })
+    fireEvent.change(screen.getByLabelText(/date and time/i), {
+      target: { value: '2026-12-25T19:00' },
+    })
+    await user.click(screen.getByRole('button', { name: /create event/i }))
+    expect(
+      await screen.findByText('Ticket price is required.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Seats available is required.'),
+    ).toBeInTheDocument()
+    expect(mockedCreateEvent).not.toHaveBeenCalled()
   })
 })
