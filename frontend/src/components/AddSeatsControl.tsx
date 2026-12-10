@@ -17,6 +17,9 @@ export default function AddSeatsControl({ event }: { event: EventItem }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    // The button is disabled while pending, but Enter submits the
+    // form anyway — guard here so a second submit cannot double-add.
+    if (addSeats.isPending) return
     const n = Number(seats)
     if (seats.trim() === '' || !Number.isInteger(n) || n < 1) {
       setError('Enter a whole number of 1 or more.')

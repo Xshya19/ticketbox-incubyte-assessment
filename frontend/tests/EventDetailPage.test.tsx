@@ -273,18 +273,22 @@ describe('EventDetailPage final fix wave', () => {
       { route: '/events/11111111-1111-1111-1111-111111111111' },
     )
     await screen.findByText('Rock Night Live')
-    const bookTwice = async () => {
-      await user.click(
-        screen.getByRole('button', { name: /increase tickets/i }),
-      )
+    // The picker keeps its count (2) after a booking, so only the
+    // first booking needs the increase click; the second re-uses 2.
+    const book = async (increase: boolean) => {
+      if (increase) {
+        await user.click(
+          screen.getByRole('button', { name: /increase tickets/i }),
+        )
+      }
       await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
       await user.click(screen.getByRole('button', { name: /^confirm$/i }))
     }
-    await bookTwice()
+    await book(true)
     const firstConfirmation = await screen.findByTestId(
       'booking-confirmation',
     )
-    await bookTwice()
+    await book(false)
     // A second booking must remount the confirmation (so the draw
     // animation replays), not update the same element in place.
     await waitFor(() =>

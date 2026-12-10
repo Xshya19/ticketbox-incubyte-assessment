@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -28,7 +28,10 @@ function toDateTimeLocal(iso: string): string {
   // as local time on submit, so only local getters make the round-trip
   // identity. UTC getters shifted the event by the UTC offset on every
   // edit save (5.5 hours earlier in IST).
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  // Include the seconds (and step={1} on the input): datetime-local is
+  // minute-precision by default, so a stored date_time with non-zero
+  // seconds used to lose them on any edit save.
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
 interface FormFields {
@@ -83,8 +86,14 @@ export default function AdminEventForm() {
     enabled: isEdit,
   })
 
+  // Prefill once per event id: a background refetch (React Query
+  // refetches on window focus) used to rewrite every field and wipe
+  // edits typed since the first prefill. Keyed by id so navigating
+  // to a different event still pre-fills it.
+  const prefilledForRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!event) return
+    if (!event || prefilledForRef.current === event.id) return
+    prefilledForRef.current = event.id
     setFields({
       code: event.code,
       name: event.name,
@@ -325,6 +334,7 @@ export default function AdminEventForm() {
           <input
             id="event-date-time"
             type="datetime-local"
+            step={1}
             value={fields.dateTime}
             onChange={set('dateTime')}
             className={inputClass}

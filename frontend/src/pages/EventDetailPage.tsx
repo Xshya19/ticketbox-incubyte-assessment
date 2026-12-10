@@ -19,7 +19,10 @@ export default function EventDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { showToast } = useToast()
   const [pendingCount, setPendingCount] = useState<number | null>(null)
-  const [confirmation, setConfirmation] = useState<string | null>(null)
+  const [confirmation, setConfirmation] = useState<{
+    id: string
+    message: string
+  } | null>(null)
   const bookTicket = useBookTicket()
 
   const {
@@ -84,9 +87,12 @@ export default function EventDetailPage() {
     bookTicket.mutate(
       { eventId: event.id, tickets: count, eventName: event.name },
       {
-        onSuccess: () => {
+        onSuccess: (booking) => {
           setPendingCount(null)
-          setConfirmation(`Booked ${count} tickets for ${event.name}`)
+          setConfirmation({
+            id: booking.id,
+            message: `Booked ${count} tickets for ${event.name}`,
+          })
           showToast(`Booked ${count} tickets for ${event.name}`)
         },
         onError: (err) => {
@@ -98,7 +104,12 @@ export default function EventDetailPage() {
 
   return (
     <main className="mx-auto max-w-[1200px] bg-paper px-6 py-8 font-sans text-ink">
-      {confirmation && <BookingConfirmation message={confirmation} />}
+      {confirmation && (
+        <BookingConfirmation
+          key={confirmation.id}
+          message={confirmation.message}
+        />
+      )}
       <article className="rounded-xl border border-line bg-card p-6">
         <div className="flex flex-col gap-6 sm:flex-row">
           <div className="flex shrink-0 flex-row items-baseline gap-2 sm:w-[92px] sm:flex-col sm:items-center sm:justify-start sm:gap-0">
@@ -147,7 +158,8 @@ export default function EventDetailPage() {
               )}
             </p>
             <p className="mt-1 text-sm text-muted">
-              Event code {event.code} · {event.total_seats} total seats
+              <span>Event code {event.code}</span>
+              <span className="ml-2">{event.total_seats} total seats</span>
             </p>
           </div>
         </div>
