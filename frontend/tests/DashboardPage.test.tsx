@@ -43,8 +43,7 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument()
   })
 
-  it('shows the result count and paginates to the next page', async () => {
-    const user = userEvent.setup()
+  it('shows the result count and paginates to the next page', async () => {    const user = userEvent.setup()
     mockedListEvents
       .mockResolvedValueOnce(
         pagedResults([makeEvent()], 12),
@@ -60,5 +59,22 @@ describe('DashboardPage', () => {
     await user.click(next)
     expect(await screen.findByText('Jazz Evening')).toBeInTheDocument()
     expect(mockedListEvents).toHaveBeenCalledTimes(2)
+  })
+
+  it('switches the grid to three columns at the 1100px breakpoint', async () => {
+    mockedListEvents.mockResolvedValue(pagedResults([makeEvent()], 1))
+    renderWithProviders(<DashboardPage />)
+    await screen.findByText('Rock Night Live')
+    const grid = screen.getByTestId('event-grid')
+    expect(grid.className).toContain('min-[1100px]:grid-cols-3')
+    expect(grid.className).not.toContain('xl:grid-cols-3')
+  })
+
+  it('skeleton grid switches to three columns at the 1100px breakpoint', () => {
+    mockedListEvents.mockReturnValue(new Promise(() => {}))
+    renderWithProviders(<DashboardPage />)
+    const skeleton = screen.getByTestId('event-grid-skeleton')
+    expect(skeleton.className).toContain('min-[1100px]:grid-cols-3')
+    expect(skeleton.className).not.toContain('xl:grid-cols-3')
   })
 })

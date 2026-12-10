@@ -3,6 +3,7 @@ import {
   apiClient,
   ACCESS_TOKEN_KEY,
   REFRESH_TOKEN_KEY,
+  USER_KEY,
 } from '../src/api/client'
 
 /**
@@ -122,5 +123,137 @@ describe('apiClient', () => {
     })
     expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
     expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull()
+  })
+
+  it('on a 401 from the retried request, clears storage and rejects', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'old-access')
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'refresh-1')
+    localStorage.setItem(
+      USER_KEY,
+      JSON.stringify({
+        id: 'u1',
+        email: 'a@example.com',
+        full_name: 'A User',
+        role: 'user',
+      }),
+    )
+    apiClient.defaults.adapter = adapterFor((config) => {
+      const key = `${config.method ?? 'get'} ${config.url ?? ''}`
+      if (key === 'get /events') {
+        // Every attempt at the event list is unauthorized, including
+        // the retry after a successful refresh.
+        return Promise.reject({
+          response: {
+            status: 401,
+            data: { error: { code: 'UNAUTHORIZED', message: 'Expired.' } },
+            headers: {},
+            config,
+          },
+          config,
+        })
+      }
+      if (key === 'post /auth/refresh') {
+        return Promise.resolve({
+          data: { access: 'new-access' },
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          config,
+        })
+      }
+      return Promise.reject(new Error(`unexpected call ${key}`))
+    })
+    await expect(apiClient.get('/events')).rejects.toMatchObject({
+      response: { status: 401 },
+    })
+    expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
+    expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull()
+    expect(localStorage.getItem(USER_KEY)).toBeNull()
+  })
+
+  it('on a 401 from the refresh request itself, clears storage and rejects', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'old-access')
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'bad-refresh')
+    apiClient.defaults.adapter = adapterFor((config) => {
+      const key = `${config.method ?? 'get'} ${config.url ?? ''}`
+      if (key === 'get /events') {
+        return Promise.reject({
+          response: {
+            status: 401,
+            data: { error: { code: 'UNAUTHORIZED', message: 'Expired.' } },
+            headers: {},
+            config,
+          },
+          config,
+        })
+      }
+      if (key === 'post /auth/refresh') {
+        return Promise.reject({
+          response: {
+            status: 401,
+            data: { error: { code: 'UNAUTHORIZED', message: 'Bad refresh.' } },
+            headers: {},
+            config,
+          },
+          config,
+        })
+      }
+      return Promise.reject(new Error(`unexpected call ${key}`))
+    })
+    await expect(apiClient.get('/events')).rejects.toMatchObject({
+      response: { status: 401 },
+    })
+    expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
+    expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull()
+    expect(localStorage.getItem(USER_KEY)).toBeNull()
+  })
+
+  it('shares one in-flight refresh across concurrent 401s', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'old-access')
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'refresh-1')
+    let refreshCalls = 0
+    let eventCalls = 0
+    apiClient.defaults.adapter = adapterFor((config) => {
+      const key = `${config.method ?? 'get'} ${config.url ?? ''}`
+      if (key === 'get /events') {
+        eventCalls++
+        if (eventCalls <= 2) {
+          return Promise.reject({
+            response: {
+              status: 401,
+              data: { error: { code: 'UNAUTHORIZED', message: 'Expired.' } },
+              headers: {},
+              config,
+            },
+            config,
+          })
+        }
+        return Promise.resolve({
+          data: { ok: true },
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          config,
+        })
+      }
+      if (key === 'post /auth/refresh') {
+        refreshCalls++
+        return Promise.resolve({
+          data: { access: 'new-access' },
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          config,
+        })
+      }
+      return Promise.reject(new Error(`unexpected call ${key}`))
+    })
+    const [a, b] = await Promise.all([
+      apiClient.get('/events'),
+      apiClient.get('/events'),
+    ])
+    expect(a.data).toEqual({ ok: true })
+    expect(b.data).toEqual({ ok: true })
+    expect(refreshCalls).toBe(1)
   })
 })

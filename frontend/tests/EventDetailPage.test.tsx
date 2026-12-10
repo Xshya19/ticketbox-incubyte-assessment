@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import EventDetailPage from '../src/pages/EventDetailPage'
@@ -115,5 +115,111 @@ describe('EventDetailPage', () => {
     await waitFor(() =>
       expect(mockedGetEvent.mock.calls.length).toBeGreaterThan(1),
     )
+  })
+
+  it('fires the booking mutation exactly once on a double confirm while pending', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    // The booking never resolves, so the mutation stays pending.
+    mockedBookEvent.mockReturnValue(new Promise<never>(() => {}))
+    renderWithProviders(
+      <Routes>
+        <Route path="/events/:id" element={<EventDetailPage />} />
+      </Routes>,
+      { route: '/events/11111111-1111-1111-1111-111111111111' },
+    )
+    await screen.findByText('Rock Night Live')
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }))
+    await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
+    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    expect(mockedBookEvent).toHaveBeenCalledTimes(1)
+    // While the request is in flight the Confirm button must be disabled…
+    const confirm = screen.getByRole('button', { name: /^confirm$/i })
+    expect(confirm).toBeDisabled()
+    // …and a second activation attempt (e.g. double Enter) must not
+    // fire the mutation again.
+    fireEvent.click(confirm)
+    expect(mockedBookEvent).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows an animated booking confirmation on success', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    mockedBookEvent.mockResolvedValue({
+      id: 'booking-1',
+      event: {
+        id: makeEvent().id,
+        code: 'EVT-0001',
+        name: 'Rock Night Live',
+        venue: 'Town Hall, Bhuj',
+        date_time: '2026-12-20T13:30:00Z',
+      },
+      tickets: 2,
+      total_price: '3000.00',
+      status: 'confirmed',
+      booked_at: '2026-12-11T00:00:00Z',
+      cancelled_at: null,
+      can_cancel: true,
+    })
+    renderWithProviders(
+      <Routes>
+        <Route path="/events/:id" element={<EventDetailPage />} />
+      </Routes>,
+      { route: '/events/11111111-1111-1111-1111-111111111111' },
+    )
+    await screen.findByText('Rock Night Live')
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }))
+    await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
+    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    const confirmation = await screen.findByTestId('booking-confirmation')
+    expect(confirmation).toBeInTheDocument()
+    expect(
+      within(confirmation).getByText(/booked 2 tickets for rock night live/i),
+    ).toBeInTheDocument()
+  })
+
+  it('shows an amber "Only N left" state at ten or fewer seats', async () => {
+    mockedGetEvent.mockResolvedValue(makeEvent({ seats_available: 5 }))
+    renderWithProviders(
+      <Routes>
+        <Route path="/events/:id" element={<EventDetailPage />} />
+      </Routes>,
+      { route: '/events/11111111-1111-1111-1111-111111111111' },
+    )
+    await screen.findByText('Rock Night Live')
+    const seats = screen.getByText('Only 5 left')
+    expect(seats).toBeInTheDocument()
+    expect(seats.className).toContain('text-amber')
+  })
+
+  it('shows "No seats left" in muted text when sold out', async () => {
+    mockedGetEvent.mockResolvedValue(
+      makeEvent({ seats_available: 0, is_sold_out: true }),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/events/:id" element={<EventDetailPage />} />
+      </Routes>,
+      { route: '/events/11111111-1111-1111-1111-111111111111' },
+    )
+    await screen.findByText('Rock Night Live')
+    const seats = screen.getByText('No seats left')
+    expect(seats.className).toContain('text-muted')
+    expect(seats.className).not.toContain('text-teal')
+  })
+
+  it('does not show seats left for an event that has started', async () => {
+    mockedGetEvent.mockResolvedValue(
+      makeEvent({ has_started: true, is_bookable: false }),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/events/:id" element={<EventDetailPage />} />
+      </Routes>,
+      { route: '/events/11111111-1111-1111-1111-111111111111' },
+    )
+    await screen.findByText('Rock Night Live')
+    expect(screen.queryByText(/seats left/)).not.toBeInTheDocument()
+    expect(screen.getByText('Event started')).toBeInTheDocument()
   })
 })
