@@ -32,7 +32,9 @@ describe('EventCard', () => {
     )
     const button = screen.getByRole('button', { name: /sold out/i })
     expect(button).toBeDisabled()
-    expect(screen.getByText(/sold out/i)).toBeInTheDocument()
+    // Ribbon + button both carry the sold-out label (text + ribbon, not
+    // colour alone).
+    expect(screen.getAllByText(/sold out/i)).toHaveLength(2)
   })
 
   it('shows a disabled "Event started" button when the event has started', () => {

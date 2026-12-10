@@ -6,6 +6,9 @@ import { makeEvent, renderWithProviders } from './test-utils'
 
 vi.mock('../src/api/events', () => ({
   listEvents: vi.fn(),
+  searchEvents: vi.fn(),
+  hasActiveFilters: (filters: Record<string, unknown>) =>
+    Object.values(filters).some((v) => v !== undefined && v !== '' && v !== null),
 }))
 
 import { listEvents } from '../src/api/events'
