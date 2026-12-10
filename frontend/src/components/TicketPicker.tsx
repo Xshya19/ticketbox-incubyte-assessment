@@ -1,0 +1,94 @@
+import { useState } from 'react'
+import type { EventItem } from '../api/events'
+import { formatINR } from '../utils/format'
+
+interface TicketPickerProps {
+  event: EventItem
+  onConfirm: (count: number) => void
+}
+
+/** Stepper ticket picker: count clamped to 1…seats_available, live total. */
+export default function TicketPicker({ event, onConfirm }: TicketPickerProps) {
+  const max = event.seats_available
+  const [count, setCount] = useState(1)
+  const [message, setMessage] = useState('')
+
+  const clamp = (value: number): number => {
+    if (value > max) {
+      setMessage(`Only ${max} seats left`)
+      return max
+    }
+    if (value < 1) {
+      setMessage('')
+      return 1
+    }
+    setMessage('')
+    return value
+  }
+
+  const handleInput = (raw: string) => {
+    const parsed = Number.parseInt(raw, 10)
+    if (Number.isNaN(parsed)) {
+      setCount(1)
+      setMessage('')
+      return
+    }
+    setCount(clamp(parsed))
+  }
+
+  const unit = formatINR(event.ticket_price)
+  const total = formatINR(Number(event.ticket_price) * count)
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          aria-label="Decrease tickets"
+          disabled={count <= 1}
+          onClick={() => setCount((c) => clamp(c - 1))}
+          className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-card text-xl font-semibold text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          −
+        </button>
+        <label htmlFor="ticket-count" className="sr-only">
+          Number of tickets
+        </label>
+        <input
+          id="ticket-count"
+          aria-label="Number of tickets"
+          type="number"
+          min={1}
+          max={max}
+          value={count}
+          onChange={(e) => handleInput(e.target.value)}
+          className="w-20 rounded-lg border border-line bg-card px-3 py-2 text-center text-base font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        />
+        <button
+          type="button"
+          aria-label="Increase tickets"
+          disabled={count >= max}
+          onClick={() => setCount((c) => clamp(c + 1))}
+          className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-card text-xl font-semibold text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          +
+        </button>
+      </div>
+      {message && (
+        <p role="alert" className="text-sm font-medium text-amber">
+          {message}
+        </p>
+      )}
+      <p className="text-base font-semibold text-ink" aria-live="polite">
+        {unit} × {count} = {total}
+      </p>
+      <button
+        type="button"
+        onClick={() => onConfirm(count)}
+        className="self-start rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        Book {count} {count === 1 ? 'ticket' : 'tickets'}
+      </button>
+    </div>
+  )
+}

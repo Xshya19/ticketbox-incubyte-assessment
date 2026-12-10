@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import EventDetailPage from '../src/pages/EventDetailPage'
@@ -64,10 +64,13 @@ describe('EventDetailPage', () => {
     await screen.findByText('Rock Night Live')
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
-    expect(
-      await screen.findByRole('dialog', { name: /confirm booking/i }),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/₹3,000/)).toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', {
+      name: /confirm booking/i,
+    })
+    expect(dialog).toBeInTheDocument()
+    // The modal repeats the total before the API call (the picker also
+    // shows it live, so scope the assertion to the dialog).
+    expect(within(dialog).getByText(/₹3,000/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^confirm$/i }))
     await waitFor(() =>
       expect(mockedBookEvent).toHaveBeenCalledWith(
