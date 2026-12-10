@@ -5,12 +5,43 @@ test database. The only clock manipulation is issuing a real JWT whose
 lifetime is already negative, in `test_expired_access_token_is_rejected`.
 """
 
+from datetime import timedelta
+
 import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.test import override_settings
+from django.urls import path
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import AccessToken
 
 REGISTER_URL = "/api/auth/register"
+LOGIN_URL = "/api/auth/login"
+REFRESH_URL = "/api/auth/refresh"
+
+GENERIC_LOGIN_ERROR = "Email or password is incorrect."
+
+
+class _ProtectedView(APIView):
+    """Test-only protected endpoint: proves JWTAuthentication rejects
+    missing, malformed and expired tokens. No production endpoint exists
+    yet in Phase 1, so the view lives here, not in accounts/views.py."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response({"ok": True})
+
+
+urlpatterns = [path("protected/", _ProtectedView.as_view(), name="protected")]
+
+
+def _user(email="aayush@example.com"):
+    return get_user_model().objects.create_user(
+        email=email, full_name="Aayush Tiwari", password="Passw0rd!"
+    )
 
 VALID_PAYLOAD = {
     "email": "aayush@example.com",
@@ -122,3 +153,116 @@ def test_register_password_is_hashed(api_client):
     user = get_user_model().objects.get(email="aayush@example.com")
     assert user.password != "Passw0rd!"
     assert user.check_password("Passw0rd!")
+
+
+@pytest.mark.django_db
+def test_login_returns_tokens_for_valid_credentials(api_client):
+    assert register(api_client).status_code == 201
+
+    response = api_client.post(
+        LOGIN_URL, {"email": "aayush@example.com", "password": "Passw0rd!"}, format="json"
+    )
+
+    assert response.status_code == 200
+    assert set(response.data) == {"access", "refresh", "user"}
+    assert response.data["user"]["email"] == "aayush@example.com"
+    assert response.data["user"]["role"] == "user"
+    token = AccessToken(response.data["access"])
+    assert token["email"] == "aayush@example.com"
+    assert token["role"] == "user"
+
+
+@pytest.mark.django_db
+def test_login_rejects_wrong_password(api_client):
+    assert register(api_client).status_code == 201
+
+    response = api_client.post(
+        LOGIN_URL, {"email": "aayush@example.com", "password": "Wr0ngPass!"}, format="json"
+    )
+
+    assert response.status_code == 400
+    assert response.data["code"] == "INVALID_CREDENTIALS"
+    assert response.data["message"] == GENERIC_LOGIN_ERROR
+
+
+@pytest.mark.django_db
+def test_login_rejects_unknown_email(api_client):
+    response = api_client.post(
+        LOGIN_URL, {"email": "nobody@example.com", "password": "Wr0ngPass!"}, format="json"
+    )
+
+    assert response.status_code == 400
+    assert response.data["code"] == "INVALID_CREDENTIALS"
+    assert response.data["message"] == GENERIC_LOGIN_ERROR
+
+
+@pytest.mark.django_db
+def test_login_error_message_is_generic(api_client):
+    assert register(api_client).status_code == 201
+    wrong_password = api_client.post(
+        LOGIN_URL, {"email": "aayush@example.com", "password": "Wr0ngPass!"}, format="json"
+    )
+    unknown_email = api_client.post(
+        LOGIN_URL, {"email": "nobody@example.com", "password": "Wr0ngPass!"}, format="json"
+    )
+
+    assert wrong_password.status_code == unknown_email.status_code == 400
+    assert wrong_password.data["message"] == unknown_email.data["message"]
+    assert wrong_password.data["code"] == unknown_email.data["code"]
+
+
+@pytest.mark.django_db
+def test_refresh_returns_new_access_token(api_client):
+    refresh = register(api_client).data["refresh"]
+
+    response = api_client.post(REFRESH_URL, {"refresh": refresh}, format="json")
+
+    assert response.status_code == 200
+    assert response.data["access"]
+    assert response.data["access"] != refresh
+    token = AccessToken(response.data["access"])
+    assert token["email"] == "aayush@example.com"
+    assert token["role"] == "user"
+
+
+@pytest.mark.django_db
+def test_refresh_rejects_invalid_token(api_client):
+    response = api_client.post(REFRESH_URL, {"refresh": "not-a-token"}, format="json")
+
+    assert response.status_code == 401
+    assert response.data["code"] == "INVALID_TOKEN"
+
+
+@pytest.mark.django_db
+@override_settings(ROOT_URLCONF="tests.test_auth")
+def test_protected_endpoint_rejects_missing_token(api_client):
+    response = api_client.get("/protected/")
+
+    assert response.status_code == 401
+
+
+@pytest.mark.django_db
+@override_settings(ROOT_URLCONF="tests.test_auth")
+def test_protected_endpoint_rejects_malformed_token(api_client):
+    api_client.credentials(HTTP_AUTHORIZATION="Bearer not-a-token")
+
+    response = api_client.get("/protected/")
+
+    assert response.status_code == 401
+
+
+@pytest.mark.django_db
+@override_settings(ROOT_URLCONF="tests.test_auth")
+def test_expired_access_token_is_rejected(api_client):
+    token = AccessToken.for_user(_user())
+    token.set_exp(lifetime=timedelta(seconds=-1))
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    response = api_client.get("/protected/")
+
+    assert response.status_code == 401
+
+
+def test_jwt_lifetimes_are_60_minutes_and_7_days():
+    assert settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"] == timedelta(minutes=60)
+    assert settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"] == timedelta(days=7)
