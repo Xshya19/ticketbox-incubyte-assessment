@@ -144,3 +144,26 @@ def test_concurrent_duplicate_event_code_creates_only_one_event():
     loser = next(r for r in responses if r.status_code == 400)
     assert loser.data["error"]["code"] == "EVENT_CODE_EXISTS"
     assert Event.objects.filter(code="DUEL25").count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_parallel_bookings_leave_no_open_database_sessions():
+    """Pin: worker threads close their connections (fix-round finding 3).
+
+    Before the fix, each worker thread left its PostgreSQL session
+    open, so pytest-django could not drop ``ticketbox_test`` at
+    teardown (``OperationalError: database is being accessed by other
+    users`` warning). After the fix the only session left is this
+    test's own connection.
+    """
+    event = _make_event(code="RACE28")
+
+    _run_parallel_bookings(event, count=10)
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM pg_stat_activity "
+            "WHERE datname = current_database() AND pid <> pg_backend_pid()"
+        )
+        (other_sessions,) = cursor.fetchone()
+    assert other_sessions == 0
