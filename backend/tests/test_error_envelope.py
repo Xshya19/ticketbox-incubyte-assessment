@@ -17,8 +17,10 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404
 from django.test import override_settings
+from django.urls import path
 from django.utils import timezone
 from rest_framework.exceptions import APIException
+from rest_framework.views import APIView
 
 from accounts.services import issue_tokens
 from core.exceptions import ticketbox_exception_handler
@@ -155,3 +157,25 @@ def test_server_api_exception_uses_internal_error_envelope():
     assert response.status_code == 500
     assert response.data["error"]["code"] == "INTERNAL_ERROR"
     assert response.data["error"]["message"] == "An unexpected error occurred."
+
+
+class BoomView(APIView):
+    """Test view that always raises, to force a real 500."""
+
+    def get(self, request):
+        raise RuntimeError("boom")
+
+
+urlpatterns = [path("boom", BoomView.as_view(), name="boom")]
+
+
+@pytest.mark.django_db
+@override_settings(ROOT_URLCONF="tests.test_error_envelope", DEBUG=False, ALLOWED_HOSTS=["testserver"])
+def test_server_never_leaks_tracebacks(api_client):
+    response = api_client.get("/boom")
+
+    assert response.status_code == 500
+    assert response.data["error"]["code"] == "INTERNAL_ERROR"
+    assert response.data["error"]["message"] == "An unexpected error occurred."
+    assert "Traceback" not in response.content.decode()
+    assert "RuntimeError" not in response.content.decode()
