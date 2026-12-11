@@ -5,6 +5,7 @@ import {
   REFRESH_TOKEN_KEY,
   USER_KEY,
 } from '../src/api/client'
+import { refreshAuth } from '../src/api/auth'
 
 /**
  * The axios adapter is stubbed per test so the interceptor chain runs
@@ -49,10 +50,31 @@ describe('apiClient', () => {
     expect(seenAuth).toBe('Bearer access-1')
   })
 
+  it('refreshAuth omits a stale access token from the refresh request', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'expired-access')
+    let seenAuth: unknown = 'unset'
+    apiClient.defaults.adapter = adapterFor((config) => {
+      seenAuth = config.headers?.Authorization
+      return Promise.resolve({
+        data: { access: 'new-access' },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      })
+    })
+
+    await expect(refreshAuth('valid-refresh')).resolves.toEqual({
+      access: 'new-access',
+    })
+    expect(seenAuth).toBeUndefined()
+  })
+
   it('on 401 tries the refresh token once and retries the request', async () => {
     localStorage.setItem(ACCESS_TOKEN_KEY, 'old-access')
     localStorage.setItem(REFRESH_TOKEN_KEY, 'refresh-1')
     const calls: string[] = []
+    let refreshAuthHeader: unknown = 'unset'
     apiClient.defaults.adapter = adapterFor((config) => {
       const key = `${config.method ?? 'get'} ${config.url ?? ''}`
       calls.push(key)
@@ -77,6 +99,7 @@ describe('apiClient', () => {
         })
       }
       if (key === 'post /auth/refresh') {
+        refreshAuthHeader = config.headers?.Authorization
         return Promise.resolve({
           data: { access: 'new-access' },
           status: 200,
@@ -90,6 +113,7 @@ describe('apiClient', () => {
     const res = await apiClient.get('/events')
     expect(res.data).toEqual({ ok: true })
     expect(calls.filter((c) => c === 'post /auth/refresh')).toHaveLength(1)
+    expect(refreshAuthHeader).toBeUndefined()
     expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('new-access')
   })
 
