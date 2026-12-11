@@ -14,7 +14,6 @@ the exact code path a real attacker would hit.
 import base64
 import json
 import threading
-import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -572,7 +571,10 @@ def test_non_admin_can_still_read_events_and_book(api_client):
     assert client.get(EVENTS_URL).status_code == 200
     assert client.get(f"{EVENTS_URL}/{event.id}").status_code == 200
     assert client.get(f"{EVENTS_URL}/search?q=Rock").status_code == 200
-    assert client.post(f"{EVENTS_URL}/{event.id}/book", {"tickets": 1}, format="json").status_code == 201
+    assert (
+        client.post(f"{EVENTS_URL}/{event.id}/book", {"tickets": 1}, format="json").status_code
+        == 201
+    )
 
 
 @pytest.mark.django_db
@@ -770,7 +772,9 @@ def test_refreshed_access_token_role_claim_matches_db_after_promotion(api_client
 # ------------------------------------------------------- register: role field variations
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("role_value", ["admin", "ADMIN", "Admin", "superuser", "staff", 123, ["admin"]])
+@pytest.mark.parametrize(
+    "role_value", ["admin", "ADMIN", "Admin", "superuser", "staff", 123, ["admin"]]
+)
 def test_register_role_field_variations_are_ignored(api_client, role_value):
     response = _register(api_client, role=role_value)
 

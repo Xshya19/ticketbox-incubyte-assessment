@@ -21,15 +21,15 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import connection, transaction
+from django.db import connection
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.services import issue_tokens
 from bookings.models import Booking
-from events.models import Event
 from bookings.services import book_tickets
 from core.exceptions import DomainError
+from events.models import Event
 from events.services import delete_event, update_event
 
 _counter = [0]

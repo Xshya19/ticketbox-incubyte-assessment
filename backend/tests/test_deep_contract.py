@@ -1313,7 +1313,7 @@ def test_cancelled_booking_can_be_rebooked_and_seats_math_holds(api_client):
     assert event.seats_available == 0
 
 
-# ---------------------------------------------------------------- cross-cutting: auth on every protected route
+# ------------------------------ auth on every protected route
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(

@@ -16,7 +16,6 @@ All tests hit the real API (DRF APIClient) against the real PostgreSQL
 test database. No production code is touched by this file.
 """
 
-import uuid
 from datetime import timedelta
 
 import pytest
