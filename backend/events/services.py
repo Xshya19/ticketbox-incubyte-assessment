@@ -21,6 +21,26 @@ PAST_DATE_GRACE = timedelta(minutes=1)
 DUPLICATE_CODE_MESSAGE = "An event with code '{code}' already exists."
 DUPLICATE_CODE_DETAIL = "An event with this code already exists."
 PAST_DATE_MESSAGE = "Event date must be in the future."
+MAX_DATABASE_INTEGER = 2_147_483_647
+
+
+def _constraint_name(exc):
+    cause = exc.__cause__
+    return getattr(getattr(cause, "diag", None), "constraint_name", "") or ""
+
+
+def _integrity_error_for_event(exc, code):
+    if _constraint_name(exc) in {"event_code_ci_unique", "events_event_code_key"}:
+        return DomainError(
+            "EVENT_CODE_EXISTS",
+            DUPLICATE_CODE_MESSAGE.format(code=code),
+            details={"code": [DUPLICATE_CODE_DETAIL]},
+        )
+    return DomainError(
+        "VALIDATION_ERROR",
+        "Validation failed.",
+        details={"seats_available": ["Seat count is outside the supported range."]},
+    )
 
 
 def create_event(
@@ -65,13 +85,8 @@ def create_event(
                 total_seats=seats_available,
                 created_by=admin,
             )
-    except IntegrityError:
-        # Race loser on the DB unique constraint: same contract error.
-        raise DomainError(
-            "EVENT_CODE_EXISTS",
-            DUPLICATE_CODE_MESSAGE.format(code=code),
-            details={"code": [DUPLICATE_CODE_DETAIL]},
-        ) from None
+    except IntegrityError as exc:
+        raise _integrity_error_for_event(exc, code) from None
 
 
 def list_upcoming_events():
@@ -134,35 +149,47 @@ def update_event(event, **fields):
     ``seats_available`` changes, ``total_seats`` moves by the same
     delta so sold seats (``total - available``) are preserved.
     """
-    code = fields.get("code", event.code).upper()
-    date_time = fields.get("date_time", event.date_time)
-    if date_time < timezone.now() - PAST_DATE_GRACE:
-        raise DomainError(
-            "INVALID_DATE",
-            PAST_DATE_MESSAGE,
-            details={"date_time": [PAST_DATE_MESSAGE]},
-        )
-    if Event.objects.filter(code=code).exclude(id=event.id).exists():
-        raise DomainError(
-            "EVENT_CODE_EXISTS",
-            DUPLICATE_CODE_MESSAGE.format(code=code),
-            details={"code": [DUPLICATE_CODE_DETAIL]},
-        )
-    new_seats = fields.get("seats_available", event.seats_available)
-    old_seats = event.seats_available
     try:
         with transaction.atomic():
+            try:
+                current = Event.objects.select_for_update().get(pk=event.pk)
+            except Event.DoesNotExist:
+                raise DomainError(
+                    "EVENT_NOT_FOUND",
+                    f"Event with id '{event.pk}' does not exist.",
+                    status=404,
+                ) from None
+            code = fields.get("code", current.code).upper()
+            date_time = fields.get("date_time", current.date_time)
+            if date_time < timezone.now() - PAST_DATE_GRACE:
+                raise DomainError(
+                    "INVALID_DATE",
+                    PAST_DATE_MESSAGE,
+                    details={"date_time": [PAST_DATE_MESSAGE]},
+                )
+            if Event.objects.filter(code=code).exclude(id=current.id).exists():
+                raise DomainError(
+                    "EVENT_CODE_EXISTS",
+                    DUPLICATE_CODE_MESSAGE.format(code=code),
+                    details={"code": [DUPLICATE_CODE_DETAIL]},
+                )
+            new_seats = fields.get("seats_available", current.seats_available)
+            old_seats = current.seats_available
+            new_total = current.total_seats + new_seats - old_seats
+            if new_total < new_seats or new_total > MAX_DATABASE_INTEGER:
+                raise DomainError(
+                    "VALIDATION_ERROR",
+                    "Validation failed.",
+                    details={"seats_available": ["Seat count is outside the supported range."]},
+                )
             for name, value in fields.items():
-                setattr(event, name, value)
-            event.code = code
-            event.total_seats += new_seats - old_seats
-            event.save()
-    except IntegrityError:
-        raise DomainError(
-            "EVENT_CODE_EXISTS",
-            DUPLICATE_CODE_MESSAGE.format(code=code),
-            details={"code": [DUPLICATE_CODE_DETAIL]},
-        ) from None
+                setattr(current, name, value)
+            current.code = code
+            current.total_seats = new_total
+            current.save()
+            event.__dict__.update(current.__dict__)
+    except IntegrityError as exc:
+        raise _integrity_error_for_event(exc, fields.get("code", event.code).upper()) from None
     return event
 
 
@@ -172,13 +199,22 @@ def delete_event(event):
     Raises ``DomainError`` ``HAS_CONFIRMED_BOOKINGS`` when confirmed
     bookings exist; events with only cancelled bookings delete cleanly.
     """
-    if Booking.objects.filter(event=event, status=Booking.Status.CONFIRMED).exists():
-        raise DomainError(
-            "HAS_CONFIRMED_BOOKINGS",
-            "This event has confirmed bookings and cannot be deleted.",
-            status=400,
-        )
-    event.delete()
+    with transaction.atomic():
+        try:
+            current = Event.objects.select_for_update().get(pk=event.pk)
+        except Event.DoesNotExist:
+            raise DomainError(
+                "EVENT_NOT_FOUND",
+                f"Event with id '{event.pk}' does not exist.",
+                status=404,
+            ) from None
+        if Booking.objects.filter(event=current, status=Booking.Status.CONFIRMED).exists():
+            raise DomainError(
+                "HAS_CONFIRMED_BOOKINGS",
+                "This event has confirmed bookings and cannot be deleted.",
+                status=400,
+            )
+        current.delete()
 
 
 def add_seats(*, event, seats):
@@ -190,14 +226,26 @@ def add_seats(*, event, seats):
     ``INVALID_SEAT_COUNT`` (400) when ``seats`` is not a real int
     >= 1, ``EVENT_STARTED`` (400) for a past event.
     """
-    if type(seats) is not int or seats < 1:
+    if type(seats) is not int or seats < 1 or seats > MAX_DATABASE_INTEGER:
         raise DomainError("INVALID_SEAT_COUNT", "seats must be an integer of at least 1.")
-    if event.has_started:
-        raise DomainError("EVENT_STARTED", "This event has already started.")
     with transaction.atomic():
-        Event.objects.filter(pk=event.pk).update(
+        try:
+            current = Event.objects.select_for_update().get(pk=event.pk)
+        except Event.DoesNotExist:
+            raise DomainError(
+                "EVENT_NOT_FOUND", f"Event with id '{event.pk}' does not exist.", status=404
+            ) from None
+        if current.has_started:
+            raise DomainError("EVENT_STARTED", "This event has already started.")
+        if (
+            current.seats_available + seats > MAX_DATABASE_INTEGER
+            or current.total_seats + seats > MAX_DATABASE_INTEGER
+        ):
+            raise DomainError("INVALID_SEAT_COUNT", "Adding these seats exceeds the supported limit.")
+        Event.objects.filter(pk=current.pk).update(
             seats_available=models.F("seats_available") + seats,
             total_seats=models.F("total_seats") + seats,
         )
-    event.refresh_from_db()
+        current.refresh_from_db()
+        event.__dict__.update(current.__dict__)
     return event

@@ -27,7 +27,7 @@ class EventSerializer(serializers.ModelSerializer):
     # (EVENT_CODE_EXISTS), not a VALIDATION_ERROR.
     code = serializers.CharField(max_length=20)
     ticket_price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
-    seats_available = serializers.IntegerField(min_value=0)
+    seats_available = StrictIntegerField(min_value=0, max_value=2147483647)
 
     class Meta:
         model = Event
@@ -64,4 +64,4 @@ class EventSerializer(serializers.ModelSerializer):
 class AddSeatsSerializer(serializers.Serializer):
     """Input for ``POST /api/events/{id}/add-seats``: ``{"seats": 50}``."""
 
-    seats = StrictIntegerField()
+    seats = StrictIntegerField(min_value=1, max_value=2147483647)

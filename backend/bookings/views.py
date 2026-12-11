@@ -19,7 +19,7 @@ class BookingViewSet(viewsets.GenericViewSet):
 
     serializer_class = BookingSerializer
     lookup_field = "id"
-    lookup_value_regex = "[0-9a-f-]{36}"
+    lookup_value_regex = "[^/]+"
 
     def get_permissions(self):
         return [IsAuthenticated()]

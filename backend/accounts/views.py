@@ -5,6 +5,7 @@ service, and render the response. Error bodies use the shared TicketBox
 envelope (plan §5.4): ``{"error": {"code", "message", "details?"}}``.
 """
 
+from django.contrib.auth import get_user_model
 from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
@@ -12,6 +13,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenBackendError, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.settings import api_settings as jwt_api_settings
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from accounts.serializers import LoginSerializer, RegisterSerializer, UserSerializer
 from accounts.services import authenticate_user, issue_tokens, register_user
@@ -86,6 +89,19 @@ class RefreshView(APIView):
             # AuthenticationFailed (InvalidToken) for the rest. All of
             # them are one contract error here: 401 INVALID_TOKEN.
             return error_response("INVALID_TOKEN", INVALID_TOKEN_MESSAGE, status=401)
+        except get_user_model().DoesNotExist:
+            return error_response("INVALID_TOKEN", INVALID_TOKEN_MESSAGE, status=401)
         except ValidationError:
             return _validation_error(serializer)
-        return Response({"access": serializer.validated_data["access"]})
+        try:
+            refresh = RefreshToken(request.data["refresh"])
+            user = get_user_model().objects.get(
+                pk=refresh[jwt_api_settings.USER_ID_CLAIM], is_active=True
+            )
+        except (KeyError, TypeError, ValueError, get_user_model().DoesNotExist):
+            return error_response("INVALID_TOKEN", INVALID_TOKEN_MESSAGE, status=401)
+
+        access = AccessToken(serializer.validated_data["access"])
+        access["email"] = user.email
+        access["role"] = user.role
+        return Response({"access": str(access)})

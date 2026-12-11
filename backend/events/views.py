@@ -34,9 +34,9 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
 
     serializer_class = EventSerializer
     lookup_field = "id"
-    # UUID-only lookups: the literal /search/ action must never match
-    # the detail route as a lookup value.
-    lookup_value_regex = "[0-9a-f-]{36}"
+    # Let malformed ids reach the service so callers get EVENT_NOT_FOUND
+    # instead of a generic route-level NOT_FOUND envelope.
+    lookup_value_regex = "[^/]+"
 
     def get_permissions(self):
         if self.action in {"create", "update", "partial_update", "destroy", "add_seats"}:
@@ -84,7 +84,7 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
             raise DomainError(
                 "INVALID_TICKET_COUNT",
                 "tickets must be an integer of at least 1.",
-                details=serializer.errors,
+                details={"tickets": serializer.errors.get("tickets", ["This field is required."])},
             )
         booking = book_tickets(
             user=request.user,
@@ -101,7 +101,7 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
             raise DomainError(
                 "INVALID_SEAT_COUNT",
                 "seats must be an integer of at least 1.",
-                details=serializer.errors,
+                details={"seats": serializer.errors.get("seats", ["This field is required."])},
             )
         event = add_seats(event=event, seats=serializer.validated_data["seats"])
         return Response(EventSerializer(event).data)

@@ -25,7 +25,7 @@ class LoginSerializer(serializers.Serializer):
     """Login input: email + password, nothing else."""
 
     email = serializers.EmailField()
-    password = serializers.CharField(write_only=True)
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
 
     def validate_email(self, value: str) -> str:
         # Emails are stored lowercased (B1); normalise at the boundary
@@ -49,8 +49,8 @@ class RegisterSerializer(serializers.Serializer):
         # so a second spelling of an existing address is caught.
         return value.lower()
 
-    password = serializers.CharField(write_only=True)
-    password2 = serializers.CharField(write_only=True)
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    password2 = serializers.CharField(write_only=True, trim_whitespace=False)
 
     def validate_password(self, value: str) -> str:
         has_letter = any(char.isalpha() for char in value)

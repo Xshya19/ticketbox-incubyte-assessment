@@ -17,7 +17,9 @@ from rest_framework.exceptions import (
     APIException,
     AuthenticationFailed,
     NotAuthenticated,
+    ParseError,
     PermissionDenied,
+    UnsupportedMediaType,
     ValidationError,
 )
 from rest_framework.response import Response
@@ -72,6 +74,10 @@ def ticketbox_exception_handler(exc, context):
             VALIDATION_FAILED_MESSAGE,
             _details_from_validation_error(exc),
             400,
+        )
+    if isinstance(exc, (ParseError, UnsupportedMediaType)):
+        return error_response(
+            "VALIDATION_ERROR", VALIDATION_FAILED_MESSAGE, status=exc.status_code
         )
     if isinstance(exc, (NotAuthenticated, AuthenticationFailed)):
         return error_response("INVALID_TOKEN", INVALID_TOKEN_MESSAGE, status=401)
