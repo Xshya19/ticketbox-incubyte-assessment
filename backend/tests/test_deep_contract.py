@@ -934,14 +934,13 @@ def test_book_past_event_with_zero_tickets_reports_ticket_count_first(api_client
 
 @pytest.mark.django_db
 def test_book_unknown_event_with_zero_tickets_reports_ticket_count_first(api_client):
-    # UNPINNED: serializer validation runs before the event lookup in
-    # the book view, so an invalid ticket count beats EVENT_NOT_FOUND.
-    # (Contrast add-seats, which looks the event up first.)
+    # Serializer validation runs before the event lookup in the book
+    # view, so the field error beats EVENT_NOT_FOUND.
     client, _u, _t = _client_for(api_client, "booker@example.com")
 
     response = client.post(f"/api/events/{uuid.uuid4()}/book", {"tickets": 0}, format="json")
 
-    _assert_error(response, 400, "INVALID_TICKET_COUNT")
+    _assert_error(response, 400, "INVALID_TICKET_COUNT", details_keys={"tickets"})
 
 
 @pytest.mark.django_db
