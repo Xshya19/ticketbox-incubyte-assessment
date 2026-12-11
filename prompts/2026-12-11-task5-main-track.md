@@ -4,7 +4,7 @@
 
 You are the Phase 5 implementer for TicketBox (Incubyte TDD Kata: Event Ticket Booking System) — frontend bookings + admin: My Bookings page with cancel flow, and the admin dashboard with event create/edit/delete/add-seats. This is plan commits #42–#45.
 
-Read this first — it is your requirements, with the exact values to use verbatim: /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/task-5-brief.md
+Read this first — it is your requirements, with the exact values to use verbatim: REDACTED_LOCAL_PATH
 
 The brief is self-contained: API contract, routes, components, hooks, test lists, commit narrative, and Definition of Done. Do not read the whole plan file.
 
@@ -12,7 +12,7 @@ Key facts the brief cannot fully know: BASE is e1101d3. The backend is done (154
 
 TDD iron law: test commit first (verified RED), feat commit second (verified GREEN, full `npm test` before every commit, `npm run build` + `npm run lint` clean before every feat commit). One logical change per commit. Every commit ends with two blank lines and exactly `Co-authored-by: Muse <muse@users.noreply.github.com>` using --cleanup=verbatim. Git identity is already set repo-local. Never call OpenRouter or Ember. You never dispatch subagents.
 
-Write your full report to /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/task-5-report.md with what you implemented, test results with RED/GREEN evidence per test/feat pair, files changed, self-review findings, issues/concerns, and manual verification evidence (journey steps + screenshot paths). Then reply with ONLY: status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits created (short SHA + subject), one-line test summary, concerns if any, and the report file path.
+Write your full report to REDACTED_LOCAL_PATH with what you implemented, test results with RED/GREEN evidence per test/feat pair, files changed, self-review findings, issues/concerns, and manual verification evidence (journey steps + screenshot paths). Then reply with ONLY: status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits created (short SHA + subject), one-line test summary, concerns if any, and the report file path.
 
 ## 2. Final report (verbatim)
 

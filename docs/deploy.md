@@ -27,6 +27,6 @@ The local `seed_demo` command is restricted to development. Create a few example
 
 ## 4. Smoke check the preview
 
-Use a separate attendee account to search for an event, book two tickets, view the booking, and cancel it. Confirm the seats return. Also verify that the attendee cannot access the Admin page. The workflow in `.github/workflows/ci.yml` is locally mirrored by the [test report](TEST_REPORT.md).
+Use a separate attendee account to search for an event, book two tickets, view the booking, and cancel it. Confirm the seats return. Also verify that the attendee cannot access the Admin page. The workflow in `.github/workflows/ci.yml` is mirrors the main suites in the [test report](TEST_REPORT.md) (backend/frontend locally; the e2e job mirrors the local Playwright run but has not executed on GitHub yet).
 
 Before operating a public service, use supported runtime pins and configure authentication rate limits, HTTPS settings and monitoring for that environment. Django's built-in admin styling needs a static-file setup if you choose to expose that interface. TicketBox's React Admin page is already part of the Vercel build.

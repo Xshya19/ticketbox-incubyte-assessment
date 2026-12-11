@@ -15,7 +15,7 @@ Attendees can register, browse and filter upcoming events, book tickets and canc
 - **Cancellation** — owners cancel their own bookings before the event starts; seats are refunded immediately. Double-cancel and non-owner cancel are rejected.
 - **Admin events and seats** — browse upcoming events across pages, create and edit them, and add seats to events that have not started. Adding seats reopens a sold-out event.
 - **My bookings** — newest first, with Confirmed/Cancelled badges and a cancel flow with a confirmation modal.
-- **Booking interface** — ticket-stub event cards, live totals computed in paise, URL-based search, responsive management cards, keyboard controls, and confirmation feedback that honors reduced motion.
+- **Booking interface** — Playbill listings grouped by month, a tear-off booking coupon, live totals computed in paise, URL-based search, responsive management cards, keyboard controls, and confirmation feedback that honors reduced motion.
 - **API errors** — JSON responses for the documented API routes include a stable error code, human-readable message, and field details when applicable.
 
 ## Tech stack
@@ -48,7 +48,7 @@ ticketbox/
 │   ├── design-and-skill-audit.md
 │   └── screenshots/           # browser captures from the local stack
 ├── prompts/                   # available AI records and provenance
-├── scripts/pre-commit.sh      # co-author-trailer check (commit-msg hook)
+├── scripts/pre-commit.sh      # commit-msg hook: cp scripts/pre-commit.sh .git/hooks/commit-msg && chmod +x .git/hooks/commit-msg
 ├── backend/
 │   ├── config/                # settings, urls, pagination
 │   ├── core/                  # error envelope, permissions, shared fields
@@ -105,9 +105,9 @@ SEED_DEMO=true python manage.py seed_demo   # admin + 12 demo events
 python manage.py runserver 8000
 ```
 
-`seed_demo` refuses to run unless `DEBUG` is `True` (the default) and `SEED_DEMO=true`. Expected output: `Seeded admin admin@ticketbox.dev and 12 events.` The demo admin is `admin@ticketbox.dev` / `Admin@123` — **dev-only credentials, never use them in production**. To grant the admin role to an existing user, run `python manage.py make_admin <email>` from `backend/` — then log out and log in again for the role to take effect (the role is baked into the JWT/refresh claims). Re-running `seed_demo` creates missing demo events and preserves existing dates, event edits, seat counts, and bookings.
+`seed_demo` refuses to run unless `DEBUG` is `True` (settings default to `DEBUG=False`; `.env.example` sets `True` for local dev) and `SEED_DEMO=true`. Expected output: `Seeded admin admin@ticketbox.dev and 12 events.` The demo admin is `admin@ticketbox.dev` / `Admin@123` — **dev-only credentials, never use them in production**. To grant the admin role to an existing user, run `python manage.py make_admin <email>` from `backend/` — then log out and log in again for the role to take effect (the role is baked into the JWT/refresh claims). Re-running `seed_demo` creates missing demo events and preserves existing dates, event edits, seat counts, and bookings.
 
-**Docker alternative.** `docker compose up -d db` starts PostgreSQL 16 on loopback port 5432 with the same local role and databases. Then run the same migration, seed and server commands.
+**Docker alternative.** `docker compose up -d --wait db` starts PostgreSQL 16 on loopback port 5432 with the same local role and databases. Then run the same migration, seed and server commands.
 
 ### Frontend setup
 
@@ -217,6 +217,7 @@ curl -s -X POST http://localhost:8000/api/events/<event-id>/book \
 Run these commands from the repository root after setting up PostgreSQL and installing the frontend dependencies. The normal backend run excludes the optional `slow` cases.
 
 ```bash
+python3 -m venv backend/.venv   # once, on a fresh clone
 (cd backend && .venv/bin/python -m pip install -r requirements-dev.txt)
 (cd backend && .venv/bin/python -m pytest -q --cov-fail-under=90)
 (cd backend && .venv/bin/python -m pytest -q -m slow --no-cov)
@@ -242,15 +243,15 @@ Captured from the running app with seeded events and synthetic accounts in a dis
 
 | Shot | Shows |
 |---|---|
-| [01 · Dashboard](docs/screenshots/01-dashboard.png) | Event discovery and the upcoming lineup |
-| [02 · Event detail](docs/screenshots/02-event-detail.png) | Confirmation for two tickets with a ₹998 total |
-| [03 · Search results](docs/screenshots/03-search-results.png) | Three concerts with the category filter applied |
-| [04 · My bookings](docs/screenshots/04-my-bookings.png) | Confirmed and cancelled bookings |
-| [05 · Admin](docs/screenshots/05-admin.png) | Paginated events table and seat management |
-| [06 · Add event](docs/screenshots/06-add-event-form.png) | Required field messages in the form |
-| [07 · Login](docs/screenshots/07-login.png) | Sign-in form |
-| [08 · Mobile dashboard](docs/screenshots/08-dashboard-mobile.png) | Playbill listings at 390px |
-| [09 · Mobile admin](docs/screenshots/09-admin-mobile.png) | Management cards at 390px |
+| <a href="docs/screenshots/01-dashboard.png"><img src="docs/screenshots/01-dashboard.png" alt="01 · Dashboard" width="420"></a> | Event discovery and the upcoming lineup |
+| <a href="docs/screenshots/02-event-detail.png"><img src="docs/screenshots/02-event-detail.png" alt="02 · Event detail" width="420"></a> | Confirmation for two tickets with a ₹998 total |
+| <a href="docs/screenshots/03-search-results.png"><img src="docs/screenshots/03-search-results.png" alt="03 · Search results" width="420"></a> | Three concerts with the category filter applied |
+| <a href="docs/screenshots/04-my-bookings.png"><img src="docs/screenshots/04-my-bookings.png" alt="04 · My bookings" width="420"></a> | Confirmed and cancelled bookings |
+| <a href="docs/screenshots/05-admin.png"><img src="docs/screenshots/05-admin.png" alt="05 · Admin" width="420"></a> | Paginated events table and seat management |
+| <a href="docs/screenshots/06-add-event-form.png"><img src="docs/screenshots/06-add-event-form.png" alt="06 · Add event" width="420"></a> | Required field messages in the form |
+| <a href="docs/screenshots/07-login.png"><img src="docs/screenshots/07-login.png" alt="07 · Login" width="420"></a> | Sign-in form |
+| <a href="docs/screenshots/08-dashboard-mobile.png"><img src="docs/screenshots/08-dashboard-mobile.png" alt="08 · Mobile dashboard" width="420"></a> | Playbill listings at 390px |
+| <a href="docs/screenshots/09-admin-mobile.png"><img src="docs/screenshots/09-admin-mobile.png" alt="09 · Mobile admin" width="420"></a> | Management cards at 390px |
 
 ## Deployment
 

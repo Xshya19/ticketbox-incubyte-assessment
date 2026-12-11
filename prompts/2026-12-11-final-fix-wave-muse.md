@@ -6,8 +6,8 @@ You are implementing the final fix wave for TicketBox: the whole-branch review r
 
 ## Task Description
 
-Read your fix brief first: /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/final-fix-brief.md
-It contains the full task text. Also read the final review's triage context in the coordinator ledger if you need it: /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/progress.md (the final-review entries are at the end). The fix brief is binding — follow it exactly, including the test-first rule, the co-author trailer on every commit, the prompts/ discipline, and the git-identity check (verify `git config user.email` prints `tiwari.aayush@example.com` before your first commit — do not use `aayush@example.com`).
+Read your fix brief first: REDACTED_LOCAL_PATH
+It contains the full task text. Also read the final review's triage context in the coordinator ledger if you need it: REDACTED_LOCAL_PATH (the final-review entries are at the end). The fix brief is binding — follow it exactly, including the test-first rule, the co-author trailer on every commit, the prompts/ discipline, and the git-identity check (verify `git config user.email` prints `tiwari.aayush@example.com` before your first commit — do not use `aayush@example.com`).
 
 ## Context
 
@@ -27,7 +27,7 @@ Once you're clear on requirements:
 5. Self-review (see below)
 6. Report back
 
-Work from: /home/hatch/workspace/event-ticket-booking/ticketbox/
+Work from: REDACTED_LOCAL_PATH
 
 **While you work:** If you encounter something unexpected or unclear, ask questions. It's always OK to pause and clarify. Don't guess or make assumptions.
 
@@ -87,7 +87,7 @@ If the task review finds issues, you will be resumed with the findings. Fix them
 
 ## Report Format
 
-Write your full report to /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/final-fix-report.md:
+Write your full report to REDACTED_LOCAL_PATH
 - What you changed per finding (with file:line)
 - What you tested and test results
 - **TDD Evidence:**
@@ -116,7 +116,7 @@ Use DONE_WITH_CONCERNS if you completed the work but have doubts about correctne
 
 - **FIX_BASE:** `b2efd75` (`docs: add Phase 7 main-track session transcript to prompts/`)
 - **Final head (before prompts commit):** `6686b05` (`docs: regenerate TEST_REPORT.md at the final head`)
-- **Branch:** `main`, repo `/home/hatch/workspace/event-ticket-booking/ticketbox/`
+- **Branch:** `main`, repo `REDACTED_LOCAL_PATH`
 - **Git identity verified before first commit:** `git config user.email` → `tiwari.aayush@example.com`, name `Tiwari Aayush Udayraj` (not `aayush@example.com`).
 - **Trailer discipline:** every commit ends with two blank lines + `Co-authored-by: Muse <muse@users.noreply.github.com>`, committed with `--cleanup=verbatim`. One correction: the first test commit (`37d1de2`) was created with only one blank line before the trailer; it was amended immediately (same commit, before any other commit landed) to `f1fcc70` with the correct two blank lines. No other history was rewritten.
 - **Test-first discipline:** every behaviour change landed as a `test:` commit (RED verified) followed by a `fix:` commit (GREEN verified). Full backend suite run before every backend commit; full frontend suite + build + lint before every frontend commit; `ruff check`, `ruff format --check`, `mypy` clean before every backend fix commit.
@@ -275,7 +275,7 @@ Environment incident: the VM was replaced mid-wave; the native PostgreSQL cluste
 
 Created from head `6686b05` (before the prompts commit):
 - `git bundle create ~/workspace/event-ticket-booking/Tiwari-Aayush-Udayraj.bundle --all`
-- `git bundle verify ~/workspace/event-ticket-booking/Tiwari-Aayush-Udayraj.bundle` → "The bundle is okay" (output: `/home/hatch/workspace/event-ticket-booking/Tiwari-Aayush-Udayraj.bundle is okay`; refs `6686b05… refs/heads/main` and `HEAD`; "The bundle records a complete history.")
+- `git bundle verify ~/workspace/event-ticket-booking/Tiwari-Aayush-Udayraj.bundle` → "The bundle is okay" (output: `REDACTED_LOCAL_PATH is okay`; refs `6686b05… refs/heads/main` and `HEAD`; "The bundle records a complete history.")
 - NOTE: the bundle is recreated from the final head after the prompts commit (see addendum below); the prompts transcript contains this report as written before that recreation, with this bundle section as above.
 
 ## Files changed (b2efd75..6686b05)

@@ -24,10 +24,10 @@
 Parent-directed change to completed Phase 2 work (review-clean). The demo seed events are now supplied by Muse Ember 1.1 via OpenRouter instead of the hand-written list. Swap the data; change nothing else about the seed's behaviour.
 
 ## Source (read it first)
-- `/home/hatch/workspace/event-ticket-booking/seed-events-ember.md` — 12 events as JSON, each with a `days_from_now` float offset. Validated claims in that file: 12 events; all 5 categories (theatre 3, concert 3, sports 2, conference 2, other 2); exactly one sold out (TB-2026-004, 0/150); exactly one past event (TB-2026-001, -0.23 days); all codes match `^[A-Z0-9-]{3,20}$`; all prices >= 0. Verify these claims against the file yourself while copying the data — do not blindly trust the header.
+- `REDACTED_LOCAL_PATH` — 12 events as JSON, each with a `days_from_now` float offset. Validated claims in that file: 12 events; all 5 categories (theatre 3, concert 3, sports 2, conference 2, other 2); exactly one sold out (TB-2026-004, 0/150); exactly one past event (TB-2026-001, -0.23 days); all codes match `^[A-Z0-9-]{3,20}$`; all prices >= 0. Verify these claims against the file yourself while copying the data — do not blindly trust the header.
 
 ## Context
-- Repo: /home/hatch/workspace/event-ticket-booking/ticketbox/, branch main. HEAD before this task: 28d5c96 (Phase 2 complete, review clean). Your commit(s) land between Phase 2 and Phase 3, outside the plan's #22–#33 narrative — that is expected; note it in your report, not in the commit subject.
+- Repo: REDACTED_LOCAL_PATH branch main. HEAD before this task: 28d5c96 (Phase 2 complete, review clean). Your commit(s) land between Phase 2 and Phase 3, outside the plan's #22–#33 narrative — that is expected; note it in your report, not in the commit subject.
 - Files to change (only these two): `backend/events/management/commands/seed_demo.py` and `backend/tests/test_seed_demo.py`. No other file references the seed codes — the ROCK25/JAZZ26 strings in other test files are independent local fixtures; leave them alone.
 - Environment: Python 3.12.3, PostgreSQL 16 on localhost:5432, DATABASE_URL=postgres://ticketbox:<redacted>@localhost:5432/ticketbox, backend venv at backend/.venv. Full suite before every commit: cd backend && DATABASE_URL=postgres://ticketbox:<redacted>@localhost:5432/ticketbox .venv/bin/python -m pytest -q -p no:cacheprovider.
 - Every commit MUST end with two blank lines and exactly: Co-authored-by: Muse <muse@users.noreply.github.com> (use --cleanup=verbatim).
@@ -50,7 +50,7 @@ Write your full report to `.superpowers/sdd/plan/task-2-seed-ember-report.md` (r
 
 # Task 2 follow-up — Seed data swap to Ember-generated events (implementer report)
 
-- Repo: `/home/hatch/workspace/event-ticket-booking/ticketbox/`, branch `main`
+- Repo: `REDACTED_LOCAL_PATH`, branch `main`
 - Base HEAD before this task: `28d5c96` (Phase 2 complete, review clean)
 - Date: 2026-12-11
 - Note: these two commits land between Phase 2 and Phase 3, outside the plan's #22–#33 narrative — that is expected per the brief.
@@ -58,7 +58,7 @@ Write your full report to `.superpowers/sdd/plan/task-2-seed-ember-report.md` (r
 ## What changed
 
 ### 1. `backend/events/management/commands/seed_demo.py` (feat commit)
-- Replaced the hand-written `DEMO_EVENTS` list (ROCK25, JAZZ26, PYCON26, …) with the 12 Ember-generated events from `/home/hatch/workspace/event-ticket-booking/seed-events-ember.md`, copied exactly: code, name, venue, category, ticket price, seats_available, total_seats.
+- Replaced the hand-written `DEMO_EVENTS` list (ROCK25, JAZZ26, PYCON26, …) with the 12 Ember-generated events from `REDACTED_LOCAL_PATH`, copied exactly: code, name, venue, category, ticket price, seats_available, total_seats.
 - Each `days_from_now` float offset became a runtime-relative `timedelta(days=<offset>)`; the command still computes `date_time` as `timezone.now() + offset` at seed time. No `date_time` string from the Ember file was hard-coded — those strings are anchored to the 11 Dec 2026 reference date and would go stale.
 - `update_or_create` still recomputes `date_time` on every run (the deferred drift-minor fix — only-set-on-create — was deliberately NOT applied), so the "starting soon" case (TB-2026-002, +0.08 days ≈ 1.9 h) and the "past" case (TB-2026-001, −0.23 days) stay correct whenever the seed runs.
 - Everything else unchanged: DEBUG + `SEED_DEMO=true` guards, admin creation (`admin@ticketbox.dev` / `<redacted>` via `promote_to_admin`), idempotency by code, past event created directly via the ORM.

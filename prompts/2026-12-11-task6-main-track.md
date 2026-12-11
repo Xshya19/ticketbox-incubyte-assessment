@@ -6,7 +6,7 @@ You are implementing Task 6: Phase 6 — E2E, polish, deployment configs.
 
 ## Task Description
 
-Read your task brief first: /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/task-6-brief.md
+Read your task brief first: REDACTED_LOCAL_PATH
 It contains the full task text from the plan.
 
 ## Context
@@ -27,7 +27,7 @@ Once you're clear on requirements:
 5. Self-review (see below)
 6. Report back
 
-Work from: /home/hatch/workspace/event-ticket-booking/ticketbox/
+Work from: REDACTED_LOCAL_PATH
 
 **While you work:** If you encounter something unexpected or unclear, ask questions. It's always OK to pause and clarify. Don't guess or make assumptions.
 
@@ -92,7 +92,7 @@ If the task review finds issues, you will be resumed with the findings. Fix them
 
 ## Report Format
 
-Write your full report to /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/task-6-report.md:
+Write your full report to REDACTED_LOCAL_PATH
 - What you implemented (or what you attempted, if blocked)
 - What you tested and test results
 - **TDD Evidence:**
@@ -119,7 +119,7 @@ Use DONE_WITH_CONCERNS if you completed the work but have doubts about correctne
 
 - **Date:** 2026-12-11 (IST)
 - **Base:** `72e740e`
-- **Branch:** `main`, repo `/home/hatch/workspace/event-ticket-booking/ticketbox/`
+- **Branch:** `main`, repo `REDACTED_LOCAL_PATH`
 - **Commits:** `8bbec71`, `ff023d1`, `c33b06e` (+ final docs commit, see below)
 
 ## What I implemented

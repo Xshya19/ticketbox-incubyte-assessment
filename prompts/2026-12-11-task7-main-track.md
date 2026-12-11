@@ -6,7 +6,7 @@ You are implementing Task 7: Phase 7 — Docs, screenshots, submission.
 
 ## Task Description
 
-Read your task brief first: /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/task-7-brief.md
+Read your task brief first: REDACTED_LOCAL_PATH
 It contains the full task text from the plan. The brief is self-contained and binding — follow it exactly, including the TDD iron law for the SECRET_KEY hardening, the co-author trailer on every commit, the prompts/ discipline, and the git-identity check (verify `git config user.email` prints `tiwari.aayush@example.com` before your first commit — do not use `aayush@example.com`).
 
 ## Context
@@ -27,7 +27,7 @@ Once you're clear on requirements:
 5. Self-review (see below)
 6. Report back
 
-Work from: /home/hatch/workspace/event-ticket-booking/ticketbox/
+Work from: REDACTED_LOCAL_PATH
 
 **While you work:** If you encounter something unexpected or unclear, ask questions. It's always OK to pause and clarify. Don't guess or make assumptions.
 
@@ -92,7 +92,7 @@ If the task review finds issues, you will be resumed with the findings. Fix them
 
 ## Report Format
 
-Write your full report to /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/task-7-report.md:
+Write your full report to REDACTED_LOCAL_PATH
 - What you implemented per part (or what you attempted, if blocked)
 - What you tested and test results
 - **TDD Evidence** (for the SECRET_KEY hardening):
@@ -118,7 +118,7 @@ Use DONE_WITH_CONCERNS if you completed the work but have doubts about correctne
 
 # Task 7 — Phase 7: Docs, screenshots, submission — report
 
-- Repo: `/home/hatch/workspace/event-ticket-booking/ticketbox/`, branch `main`
+- Repo: `REDACTED_LOCAL_PATH`, branch `main`
 - BASE (HEAD before this task): `7aaf7fa`
 - HEAD after this task (before the final transcript commit): `69921d2`
 - Date: 2026-12-11 (IST); work ran 2026-12-10 22:0x–22:5x UTC

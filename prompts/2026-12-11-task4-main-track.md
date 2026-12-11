@@ -4,7 +4,7 @@
 
 You are the Phase 4 implementer for TicketBox (Incubyte TDD Kata: Event Ticket Booking System) — frontend core: auth pages, dashboard with ticket-stub event cards, search/filter bar, ticket picker and booking confirmation flow. This is plan commits #34–#41.
 
-Read this first — it is your requirements, with the exact values to use verbatim: /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/task-4-brief.md
+Read this first — it is your requirements, with the exact values to use verbatim: REDACTED_LOCAL_PATH
 
 The brief is self-contained: API contract, design tokens, components, routes, test lists, commit narrative, and Definition of Done. Do not read the whole plan file.
 
@@ -12,7 +12,7 @@ Key facts the brief cannot fully know: BASE is 72d96b8. The backend is done (152
 
 TDD iron law: test commit first (verified RED), feat commit second (verified GREEN, full `npm test` before every commit, `npm run build` + `npm run lint` clean before every feat commit). One logical change per commit. Every commit ends with two blank lines and exactly `Co-authored-by: Muse <muse@users.noreply.github.com>` using --cleanup=verbatim. Git identity is already set repo-local. Never call OpenRouter or Ember. You never dispatch subagents.
 
-Write your full report to /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/task-4-report.md with what you implemented, test results with RED/GREEN evidence per test/feat pair, files changed, self-review findings, issues/concerns, and manual verification evidence (journey steps + three-width screenshot paths). Then reply with ONLY: status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits created (short SHA + subject), one-line test summary, concerns if any, and the report file path.
+Write your full report to REDACTED_LOCAL_PATH with what you implemented, test results with RED/GREEN evidence per test/feat pair, files changed, self-review findings, issues/concerns, and manual verification evidence (journey steps + three-width screenshot paths). Then reply with ONLY: status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits created (short SHA + subject), one-line test summary, concerns if any, and the report file path.
 
 ## 2. Final report (verbatim)
 

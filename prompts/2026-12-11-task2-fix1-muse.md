@@ -24,7 +24,7 @@
 You are fixing the open findings from the Task 2 review. A fresh implementer (the original Task 2 implementer is finished) — read the task brief and the implementer's report first so you inherit the context.
 
 ## Context
-- Repo: /home/hatch/workspace/event-ticket-booking/ticketbox/, branch main. HEAD before this round: c015e58 (the head the reviewer saw; this is FIX_BASE).
+- Repo: REDACTED_LOCAL_PATH branch main. HEAD before this round: c015e58 (the head the reviewer saw; this is FIX_BASE).
 - Task brief: .superpowers/sdd/plan/task-2-brief.md
 - Implementer's report: .superpowers/sdd/plan/task-2-report.md (append your fix report to this same file as a new "## Fix round 1" section — do not overwrite the original).
 - Environment: Python 3.12.3, PostgreSQL 16.16 on localhost:5432, databases ticketbox / ticketbox_test, role ticketbox / <redacted>. DATABASE_URL=postgres://ticketbox:<redacted>@localhost:5432/ticketbox. Backend venv at backend/.venv. Full backend suite before every commit: cd backend && DATABASE_URL=postgres://ticketbox:<redacted>@localhost:5432/ticketbox .venv/bin/python -m pytest -q -p no:cacheprovider (plain pytest, no --reuse-db).

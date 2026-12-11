@@ -4,7 +4,7 @@
 
 You are the Phase 3 implementer for TicketBox (Incubyte TDD Kata: Event Ticket Booking System) — booking, concurrency, cancellation, add-seats, error envelope. This is plan commits #22–#33, the heart of the kata.
 
-Read this first — it is your requirements, with the exact values to use verbatim: /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/task-3-main-brief.md
+Read this first — it is your requirements, with the exact values to use verbatim: REDACTED_LOCAL_PATH
 
 That cover brief points you at two more files you must read in full: task-3-brief.md (requirements, test lists, error codes, TDD rules) and task-3-ember-prompts.md (step-by-step P22-fix through P33 plus Definition-of-Done checks). Follow the P-blocks as your own task specs.
 
@@ -12,7 +12,7 @@ Critical override (parent-directed, also in the cover brief): OpenRouter has bee
 
 Key facts the briefs cannot fully know: BASE is 9d61c98; the full suite just verified at 15 failed / 103 passed (the 15 are the uncommitted test_booking.py RED tests — expected). Apply P22-fix to the EXISTING test_booking.py first; never regenerate it from scratch. The concurrency proof requires exactly 5 SEATS_UNAVAILABLE failures from 10 threads on the last 5 seats — do not weaken that assertion. The native PostgreSQL 16 cluster is online on localhost:5432 (DATABASE_URL=postgres://ticketbox:<redacted>@localhost:5432/ticketbox); if it is down, restart it with pg_ctlcluster and recreate the role/databases if needed — never a scratch server on port 5432, never SQLite. Git identity is already set repo-local (Tiwari Aayush Udayraj <tiwari.aayush@example.com>); every commit ends with two blank lines and exactly `Co-authored-by: Muse <muse@users.noreply.github.com>` using --cleanup=verbatim. Full backend suite before every commit (command in the brief). You never dispatch subagents.
 
-Write your full report to /home/hatch/workspace/event-ticket-booking/ticketbox/.superpowers/sdd/plan/task-3-report.md with what you implemented, test results, TDD RED/GREEN evidence per test/feat pair, the concurrency test's 5 consecutive run results, files changed, self-review findings, and issues/concerns. Then reply with ONLY: status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits created (short SHA + subject), one-line test summary, concerns if any, and the report file path.
+Write your full report to REDACTED_LOCAL_PATH with what you implemented, test results, TDD RED/GREEN evidence per test/feat pair, the concurrency test's 5 consecutive run results, files changed, self-review findings, and issues/concerns. Then reply with ONLY: status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits created (short SHA + subject), one-line test summary, concerns if any, and the report file path.
 
 ## 2. Final report (verbatim)
 
@@ -20,7 +20,7 @@ Write your full report to /home/hatch/workspace/event-ticket-booking/ticketbox/.
 
 Implementer: main track (no OpenRouter / no Ember — parent-directed override,
 2026-12-11). All code and tests written directly by the implementer.
-Repo: `/home/hatch/workspace/event-ticket-booking/ticketbox/`, branch `main`.
+Repo: `REDACTED_LOCAL_PATH`, branch `main`.
 BASE: `9d61c98`. Work: plan commits #22–#33.
 
 ## Summary
