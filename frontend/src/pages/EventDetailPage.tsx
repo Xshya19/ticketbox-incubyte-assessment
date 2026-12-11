@@ -15,6 +15,7 @@ import {
   eventMonth,
   formatEventDate,
   formatINR,
+  formatPrice,
 } from '../utils/format'
 
 export default function EventDetailPage() {
@@ -82,7 +83,9 @@ export default function EventDetailPage() {
   const total =
     pendingCount === null
       ? null
-      : formatINR(event.ticket_price, pendingCount)
+      : Number(event.ticket_price) === 0
+        ? 'Free'
+        : formatINR(event.ticket_price, pendingCount)
 
   const confirmBooking = () => {
     if (pendingCount === null || !bookable || eventHasStarted(event.date_time)) {
@@ -98,11 +101,14 @@ export default function EventDetailPage() {
       {
         onSuccess: (booking) => {
           setPendingCount(null)
-          const bookedMessage = `Booked ${count} ${
-            count === 1 ? 'ticket' : 'tickets'
-          } for ${event.name}`
-          setConfirmation({ id: booking.id, message: bookedMessage })
-          showToast(bookedMessage)
+          // The confirmation panel (role="status") announces the booking;
+          // a second identical toast would double-announce it.
+          setConfirmation({
+            id: booking.id,
+            message: `Booked ${count} ${
+              count === 1 ? 'ticket' : 'tickets'
+            } for ${event.name}`,
+          })
         },
         onError: (err) => {
           showToast(getApiErrorMessage(err), 'error')
@@ -155,9 +161,7 @@ export default function EventDetailPage() {
                 </p>
                 <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
                   <span className="font-display text-2xl font-extrabold tracking-[-0.01em] text-ink tabular-nums">
-                    {Number(event.ticket_price) === 0
-                      ? 'Free'
-                      : formatINR(event.ticket_price)}
+                    {formatPrice(event.ticket_price)}
                   </span>
                   {/* Seat status stays explicit text, never colour alone. */}
                   {started ? (
@@ -255,7 +259,7 @@ export default function EventDetailPage() {
         onConfirm={confirmBooking}
         onCancel={() => setPendingCount(null)}
       >
-        <p>
+        <p className="[overflow-wrap:anywhere]">
           {pendingCount} {pendingCount === 1 ? 'ticket' : 'tickets'} for{' '}
           {event.name} at {event.venue}.
         </p>

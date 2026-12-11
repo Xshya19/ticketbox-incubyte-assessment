@@ -115,7 +115,7 @@ export default function MyBookingsPage() {
         onConfirm={confirmCancel}
         onCancel={() => setCancellingId(null)}
       >
-        <p>
+        <p className="[overflow-wrap:anywhere]">
           {cancelling?.tickets}{' '}
           {cancelling?.tickets === 1 ? 'seat' : 'seats'} will be returned to{' '}
           {cancelling?.event.name}.

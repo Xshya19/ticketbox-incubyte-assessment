@@ -23,7 +23,7 @@ describe('EventCard', () => {
     expect(link).toHaveAttribute('href', `/events/${event.id}`)
   })
 
-  it('shows a disabled "Sold out" button when no seats remain', () => {
+  it('shows the Sold out stamp once (no duplicate disabled button) when no seats remain', () => {
     renderWithProviders(
       <EventCard
         event={makeEvent({
@@ -33,11 +33,10 @@ describe('EventCard', () => {
         })}
       />,
     )
-    const button = screen.getByRole('button', { name: /sold out/i })
-    expect(button).toBeDisabled()
-    // Ribbon + button both carry the sold-out label (text + ribbon, not
-    // colour alone).
-    expect(screen.getAllByText(/sold out/i)).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: /sold out/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /book tickets/i })).not.toBeInTheDocument()
+    expect(screen.getAllByText(/sold out/i)).toHaveLength(1)
+    expect(screen.getByText(/no seats left/i)).toBeInTheDocument()
   })
 
   it('shows a disabled "Event started" button when the event has started', () => {

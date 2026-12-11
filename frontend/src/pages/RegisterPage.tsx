@@ -5,7 +5,7 @@ import { useAuth } from '../hooks/useAuth'
 import { parseApiError } from '../utils/formErrors'
 
 const inputClass =
-  'min-h-11 w-full border border-control-edge bg-card px-3 py-2 text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:text-sm'
+  'min-h-11 w-full border border-control-edge bg-card px-3 py-2 text-base text-ink placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-focus lg:text-sm'
 
 export default function RegisterPage() {
   const { register } = useAuth()
@@ -78,6 +78,7 @@ export default function RegisterPage() {
             </label>
             <input
               id="register-email"
+              name="email"
               ref={emailRef}
               type="email"
               autoComplete="email"
@@ -104,6 +105,7 @@ export default function RegisterPage() {
             </label>
             <input
               id="register-full-name"
+              name="full_name"
               ref={fullNameRef}
               type="text"
               autoComplete="name"
@@ -129,6 +131,7 @@ export default function RegisterPage() {
             </label>
             <input
               id="register-password"
+              name="password"
               ref={passwordRef}
               type="password"
               autoComplete="new-password"
@@ -154,6 +157,7 @@ export default function RegisterPage() {
             </label>
             <input
               id="register-password2"
+              name="password2"
               ref={password2Ref}
               type="password"
               autoComplete="new-password"

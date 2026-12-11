@@ -51,7 +51,8 @@ describe('EventDetailPage', () => {
     expect(panel).toContainElement(
       screen.getByRole('heading', { name: 'Book tickets' }),
     )
-    expect(panel).toContainElement(screen.getByText(/× 1 =/))
+    // Screen-reader summary plus the visible counter-slip line.
+    expect(within(panel).getAllByText(/× 1 =/).length).toBeGreaterThan(0)
   })
 
   it('shows a confirm modal with the total before booking', async () => {
@@ -98,7 +99,7 @@ describe('EventDetailPage', () => {
     )
   })
 
-  it('shows a success toast and refreshes the event after booking', async () => {
+  it('shows the confirmation panel (single announcement) and refreshes the event after booking', async () => {
     const user = userEvent.setup()
     mockedGetEvent.mockResolvedValue(makeEvent())
     mockedBookEvent.mockResolvedValue({
@@ -127,14 +128,11 @@ describe('EventDetailPage', () => {
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
     await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
-    // The booking confirmation panel repeats the same message, so
-    // scope the toast assertion to the toast region.
-    const toastRegion = screen.getByTestId('toast-region')
+    // Exactly one announcement surface: the confirmation panel, no toast duplicate.
     expect(
-      await within(toastRegion).findByText(
-        /booked 2 tickets for rock night live/i,
-      ),
+      await screen.findByText(/booked 2 tickets for rock night live/i),
     ).toBeInTheDocument()
+    expect(screen.getByTestId('toast-region')).toBeEmptyDOMElement()
     await waitFor(() =>
       expect(mockedGetEvent.mock.calls.length).toBeGreaterThan(1),
     )

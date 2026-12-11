@@ -6,33 +6,37 @@ import Pagination from '../src/components/Pagination'
 import { makeEvent, renderWithProviders } from './test-utils'
 
 describe('TicketPicker (deep)', () => {
-  it('typing 0 clamps to 1 with no warning message', async () => {
+  it('typing 0 clamps to 1 on blur with no warning message', async () => {
     renderWithProviders(
       <TicketPicker event={makeEvent()} onConfirm={vi.fn()} />,
     )
     const input = screen.getByLabelText(/number of tickets/i)
     fireEvent.change(input, { target: { value: '0' } })
+    expect((input as HTMLInputElement).value).toBe('0')
+    fireEvent.blur(input)
     expect((input as HTMLInputElement).value).toBe('1')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('typing a negative number clamps to 1', async () => {
+  it('typing a negative number clamps to 1 on blur', async () => {
     renderWithProviders(
       <TicketPicker event={makeEvent()} onConfirm={vi.fn()} />,
     )
     const input = screen.getByLabelText(/number of tickets/i)
     fireEvent.change(input, { target: { value: '-5' } })
+    fireEvent.blur(input)
     expect((input as HTMLInputElement).value).toBe('1')
   })
 
-  it('typing a decimal truncates to the whole number', async () => {
+  it('typing a decimal truncates to the whole number on blur', async () => {
     renderWithProviders(
       <TicketPicker event={makeEvent()} onConfirm={vi.fn()} />,
     )
     const input = screen.getByLabelText(/number of tickets/i)
     fireEvent.change(input, { target: { value: '2.9' } })
-    expect((input as HTMLInputElement).value).toBe('2')
     expect(screen.getByText('₹3,000')).toBeInTheDocument()
+    fireEvent.blur(input)
+    expect((input as HTMLInputElement).value).toBe('2')
   })
 
   it('allows clearing and replacing the count without carrying over the old value', async () => {
@@ -60,14 +64,16 @@ describe('TicketPicker (deep)', () => {
     expect(screen.getByText('₹1,500 × 1 =')).toBeInTheDocument()
   })
 
-  it('typing above the max clamps and the warning clears after a valid edit', async () => {
+  it('typing above the max warns, clamps on blur, and the warning clears after a valid edit', async () => {
     renderWithProviders(
       <TicketPicker event={makeEvent({ seats_available: 3 })} onConfirm={vi.fn()} />,
     )
     const input = screen.getByLabelText(/number of tickets/i)
     fireEvent.change(input, { target: { value: '99' } })
-    expect((input as HTMLInputElement).value).toBe('3')
+    expect((input as HTMLInputElement).value).toBe('99')
     expect(screen.getByText('Only 3 seats left')).toBeInTheDocument()
+    fireEvent.blur(input)
+    expect((input as HTMLInputElement).value).toBe('3')
     input.focus()
     fireEvent.change(input, { target: { value: '2' } })
     expect((input as HTMLInputElement).value).toBe('2')

@@ -31,9 +31,17 @@ export async function login(payload: {
   return data
 }
 
-export async function refreshAuth(refresh: string): Promise<{ access: string }> {
-  const { data } = await apiClient.post<{ access: string }>('/auth/refresh', {
-    refresh,
-  })
+export async function refreshAuth(
+  refresh: string,
+): Promise<{ access: string; refresh?: string }> {
+  const { data } = await apiClient.post<{ access: string; refresh?: string }>(
+    '/auth/refresh',
+    { refresh },
+  )
   return data
+}
+
+/** Revoke a refresh token server-side (blacklist). Best-effort at logout. */
+export async function logout(refresh: string): Promise<void> {
+  await apiClient.post('/auth/logout', { refresh })
 }

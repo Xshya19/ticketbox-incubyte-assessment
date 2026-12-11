@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './hooks/useAuth'
 import { ToastProvider } from './components/Toast'
@@ -95,17 +95,30 @@ function Header() {
 
 function RouteContent({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
+  const navigationType = useNavigationType()
   const previousPath = useRef(pathname)
   const content = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (pathname === previousPath.current) return
     previousPath.current = pathname
-    content.current?.focus({ preventScroll: true })
-  }, [pathname])
+    // PUSH navigations start at the top; POP (back/forward) lets the
+    // browser restore the previous scroll position.
+    if (navigationType === 'PUSH') window.scrollTo(0, 0)
+    // Land focus on the page heading so screen readers announce the new
+    // page (and keyboard users start from its first element); the
+    // container is the fallback for heading-less views.
+    const heading = content.current?.querySelector<HTMLElement>('h1, h2')
+    if (heading) {
+      heading.setAttribute('tabindex', '-1')
+      heading.focus({ preventScroll: navigationType !== 'PUSH' })
+    } else {
+      content.current?.focus({ preventScroll: navigationType !== 'PUSH' })
+    }
+  }, [pathname, navigationType])
 
   return (
-    <div id="app-content" ref={content} tabIndex={-1}>
+    <div id="app-content" ref={content} tabIndex={-1} className="focus:outline-none">
       {/* Enter-only route transition (transitions-dev 08 adaptation):
           keyed by pathname so each navigation plays it once. */}
       <div key={pathname} className="route-enter">
@@ -193,7 +206,7 @@ function App() {
             <div className="min-h-screen bg-paper">
               <a
                 href="#app-content"
-                className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:focus:bg-card focus:px-3 focus:font-semibold focus:text-ink focus:ring-2 focus:ring-focus"
+                className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:bg-card focus:px-3 focus:font-semibold focus:text-ink focus:ring-2 focus:ring-focus"
               >
                 Skip to content
               </a>

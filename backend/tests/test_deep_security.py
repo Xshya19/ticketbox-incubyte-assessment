@@ -772,40 +772,35 @@ def test_hsts_and_csp_headers_absent_recorded(api_client):
 
 
 # ---------------------------------------------------------------------------
-# Throttling — confirm it is still ABSENT (known gap, do not implement)
+# Throttling — auth endpoints are rate-limited (per IP+email for login)
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.django_db
-def test_rapid_failed_logins_are_not_throttled(api_client):
-    """Known gap (plan limitation, open user step: add throttling before
-    going live): 30 rapid failed logins must all return 400, never 429.
-    If this test ever starts failing with 429s, throttling was added —
-    update this test and the report."""
-    from django.conf import settings as dj_settings
-
-    assert not getattr(dj_settings, "REST_FRAMEWORK", {}).get("DEFAULT_THROTTLE_CLASSES")
-    statuses = set()
-    for _ in range(30):
+def test_rapid_failed_logins_are_throttled(api_client):
+    """10/min per (IP, email): failures 1-10 are 400, the 11th is 429."""
+    statuses = []
+    for _ in range(12):
         response = api_client.post(
             LOGIN_URL,
             {"email": "brute@example.com", "password": "WrongPass1"},
             format="json",
         )
-        statuses.add(response.status_code)
-    assert statuses == {400}, statuses
-    assert response.data["error"]["code"] == "INVALID_CREDENTIALS"
+        statuses.append(response.status_code)
+    assert statuses[:10] == [400] * 10, statuses
+    assert 429 in statuses[10:], statuses
 
 
 @pytest.mark.django_db
-def test_rapid_failed_registers_are_not_throttled(api_client):
-    """Same absence on register: repeated invalid payloads are never 429."""
-    statuses = set()
-    for _ in range(20):
+def test_rapid_failed_registers_are_throttled(api_client):
+    """Register is capped per IP (100/min): the 101st attempt is 429."""
+    statuses = []
+    for _ in range(101):
         response = api_client.post(
             REGISTER_URL,
             {"email": "not-an-email", "full_name": "X", "password": "short", "password2": "short"},
             format="json",
         )
-        statuses.add(response.status_code)
-    assert statuses == {400}, statuses
+        statuses.append(response.status_code)
+    assert statuses[:100] == [400] * 100, statuses
+    assert statuses[100] == 429, statuses

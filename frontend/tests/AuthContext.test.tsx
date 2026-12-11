@@ -11,6 +11,7 @@ vi.mock('../src/api/auth', () => ({
   login: vi.fn(),
   register: vi.fn(),
   refreshAuth: vi.fn(),
+  logout: vi.fn().mockResolvedValue(undefined),
 }))
 
 import { refreshAuth } from '../src/api/auth'
@@ -75,6 +76,33 @@ describe('AuthProvider boot', () => {
     expect(
       await screen.findByText('Logged in as a@example.com'),
     ).toBeInTheDocument()
+  })
+
+  it('refreshes only once when StrictMode double-invokes the boot effect', async () => {
+    const { StrictMode } = await import('react')
+    localStorage.setItem(
+      USER_KEY,
+      JSON.stringify({
+        id: 'u1',
+        email: 'a@example.com',
+        full_name: 'A User',
+        role: 'user',
+      }),
+    )
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'refresh-1')
+    mockedRefreshAuth.mockResolvedValue({ access: 'new-access', refresh: 'refresh-2' })
+    render(
+      <StrictMode>
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      </StrictMode>,
+    )
+    expect(
+      await screen.findByText('Logged in as a@example.com'),
+    ).toBeInTheDocument()
+    expect(mockedRefreshAuth).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('refresh-2')
   })
 
   it('boots authenticated when the stored user value is valid', async () => {

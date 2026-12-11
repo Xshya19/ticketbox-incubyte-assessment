@@ -51,6 +51,9 @@ port_open() { # host port — a plain TCP probe; any listener counts as "databas
 http_up() { # url — curl exits 0 on any HTTP response, incl. 401/404
   curl -s -o /dev/null --max-time 2 "$1"
 }
+ticketbox_api_up() { # the real API answers 401 (auth required) on /api/events
+  [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$BACKEND_URL/api/events" 2>/dev/null)" = "401" ]
+}
 open_browser() {
   if command -v xdg-open >/dev/null 2>&1; then
     (xdg-open "$FRONTEND_URL" >/dev/null 2>&1 &)
@@ -66,11 +69,11 @@ summary() {
 for cmd in python3 node npm curl; do
   command -v "$cmd" >/dev/null 2>&1 || fail "'$cmd' not found. Install it, then click again. (See README prerequisites.)"
 done
-python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' \
-  || warn "Python $(python3 -V 2>&1 | cut -d' ' -f2) is older than Django 5.2 supports (3.10+); continuing anyway."
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' \
+  || warn "Python $(python3 -V 2>&1 | cut -d' ' -f2) is older than the supported 3.12+; continuing anyway."
 
 # Already running? A second click just re-opens the browser.
-if http_up "$BACKEND_URL/" && http_up "$FRONTEND_URL/"; then
+if ticketbox_api_up && http_up "$FRONTEND_URL/"; then
   warn "TicketBox is already running."
   open_browser
   exit 0
@@ -101,6 +104,9 @@ ensure_database() {
   if command -v docker >/dev/null 2>&1; then
     log "Starting PostgreSQL with Docker Compose..."
     if docker compose up -d --wait db >/dev/null 2>&1; then
+      # Compose publishes fixed loopback credentials on 5432 — point the
+      # app there instead of the (unreachable) .env address probed above.
+      export DATABASE_URL="postgres://ticketbox:ticketbox_dev@127.0.0.1:5432/ticketbox"
       ok "Docker PostgreSQL is up (left running afterwards: 'docker compose down' stops it)"
       return
     fi

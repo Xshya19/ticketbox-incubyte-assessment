@@ -17,7 +17,7 @@ const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'other']
 const CODE_PATTERN = /^[A-Z0-9-]{3,20}$/
 
 const inputClass =
-  'min-h-11 w-full border border-control-edge bg-card px-3 py-2 text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:text-sm'
+  'min-h-11 w-full border border-control-edge bg-card px-3 py-2 text-base text-ink placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-focus lg:text-sm'
 
 const labelClass = 'mb-1 block text-sm font-medium'
 
@@ -297,6 +297,7 @@ export default function AdminEventForm() {
           </label>
           <input
             id="event-code"
+            name="code"
             type="text"
             maxLength={20}
             spellCheck={false}
@@ -342,6 +343,7 @@ export default function AdminEventForm() {
           </label>
           <input
             id="event-name"
+            name="name"
             type="text"
             maxLength={200}
             value={fields.name}
@@ -358,6 +360,7 @@ export default function AdminEventForm() {
           </label>
           <input
             id="event-venue"
+            name="venue"
             type="text"
             maxLength={200}
             value={fields.venue}
@@ -374,6 +377,7 @@ export default function AdminEventForm() {
           </label>
           <select
             id="event-category"
+            name="category"
             value={fields.category}
             onChange={set('category')}
             className={inputClass}
@@ -394,6 +398,7 @@ export default function AdminEventForm() {
           </label>
           <input
             id="event-date-time"
+            name="date_time"
             type="datetime-local"
             step={1}
             value={fields.dateTime}
@@ -411,6 +416,7 @@ export default function AdminEventForm() {
             </label>
             <input
               id="event-price"
+              name="ticket_price"
               type="number"
               inputMode="decimal"
               min={0}
@@ -429,6 +435,7 @@ export default function AdminEventForm() {
             </label>
             <input
               id="event-seats"
+              name="seats_available"
               type="number"
               inputMode="numeric"
               min={0}

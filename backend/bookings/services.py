@@ -109,7 +109,13 @@ def cancel_booking(*, user, booking_id):
         booking.status = Booking.Status.CANCELLED
         booking.cancelled_at = timezone.now()
         booking.save(update_fields=["status", "cancelled_at"])
-        Event.objects.filter(pk=booking.event_id).update(
-            seats_available=models.F("seats_available") + booking.tickets
-        )
+        # Conditional refund: re-check the cutoff against the event row at
+        # update time, so an event that started between the unlocked read
+        # above and this write cannot be refunded into. 0 rows → roll the
+        # whole cancel back via the DomainError.
+        refunded = Event.objects.filter(
+            pk=booking.event_id, date_time__gt=timezone.now()
+        ).update(seats_available=models.F("seats_available") + booking.tickets)
+        if refunded == 0:
+            raise DomainError("EVENT_STARTED", "This event has already started.")
         return booking

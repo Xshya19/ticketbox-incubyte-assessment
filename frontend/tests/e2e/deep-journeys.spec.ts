@@ -13,6 +13,7 @@ import {
   bookTicketsOnDetail,
   createEvent,
   futureEventLocalDate,
+  gotoAdminRow,
   getEventSeats,
   loginViaUI,
   openEventDetail,
@@ -277,27 +278,33 @@ test('D6. booking with invalid counts via the UI clamps instead of submitting ba
     await openEventDetail(page, event.name)
     const countInput = page.getByLabel('Number of tickets')
 
-    // 0 clamps up to 1.
+    // Typing never rewrites the field mid-keystroke; 0 clamps to 1 on blur.
     await countInput.fill('0')
+    await expect(countInput).toHaveValue('0')
+    await countInput.blur()
     await expect(countInput).toHaveValue('1')
     await expect(
       page.getByRole('button', { name: 'Book 1 ticket', exact: true }),
     ).toBeVisible()
 
-    // Above the seats left clamps down to the max, with a message.
+    // Above the seats left warns while typing, then clamps on blur.
     await countInput.fill('999')
+    await expect(
+      page.getByRole('complementary', { name: 'Booking panel' }).getByText('Only 5 seats left'),
+    ).toBeVisible()
+    await countInput.blur()
     await expect(countInput).toHaveValue('5')
-    await expect(page.getByRole('alert')).toContainText('Only 5 seats left')
     await expect(
       page.getByRole('button', { name: 'Book 5 tickets', exact: true }),
     ).toBeVisible()
 
-    // Empty input resets to 1.
+    // Empty input restores the last committed count on blur.
     await countInput.fill('')
     await countInput.blur()
-    await expect(countInput).toHaveValue('1')
+    await expect(countInput).toHaveValue('5')
 
     // The stepper cannot go below 1 or above the seats left.
+    await countInput.fill('1')
     await expect(
       page.getByRole('button', { name: 'Decrease tickets' }),
     ).toBeDisabled()
@@ -337,15 +344,14 @@ test('D7. sold-out event → admin adds seats in a second session → user books
     ctx.setUserToken(await storedAccessToken(page))
 
     const card = await searchEventCard(page, event.name)
+    await expect(card.getByText('Sold out')).toBeVisible()
     await expect(
-      card.getByRole('button', { name: 'Sold out' }),
-    ).toBeDisabled()
+      card.getByRole('link', { name: /book tickets/i }),
+    ).toHaveCount(0)
 
     // Admin adds seats from a separate session.
     await loginViaUI(adminPage, ADMIN_EMAIL, ADMIN_PASSWORD)
-    await adminPage.goto('/admin')
-    const row = adminPage.locator('tr', { hasText: event.code })
-    await expect(row).toBeVisible()
+    const row = await gotoAdminRow(adminPage, event.code)
     await row.getByPlaceholder('Seats').fill('4')
     await row.getByRole('button', { name: 'Add seats' }).click()
     await expect(row).toContainText('4/4')
@@ -390,7 +396,7 @@ test('D8. admin create → edit → delete blocked with bookings → delete allo
     await page.getByLabel('Ticket price (₹)').fill('499')
     await page.getByLabel('Seats available').fill('10')
     await page.getByRole('button', { name: 'Create event' }).click()
-    await expect(page.locator('tr', { hasText: code })).toBeVisible()
+    await gotoAdminRow(page, code)
     const token = await storedAccessToken(page)
     const lookup = await request.get(
       `${API_URL}/events/search?q=${encodeURIComponent(name)}`,
@@ -412,10 +418,9 @@ test('D8. admin create → edit → delete blocked with bookings → delete allo
     await page.getByLabel('Event name').fill(editedName)
     await page.getByLabel('Ticket price (₹)').fill('799')
     await page.getByRole('button', { name: 'Save changes' }).click()
-    await expect(page.locator('tr', { hasText: code })).toContainText(
-      editedName,
-    )
-    await expect(page.locator('tr', { hasText: code })).toContainText('₹799')
+    const editedRow = await gotoAdminRow(page, code)
+    await expect(editedRow).toContainText(editedName)
+    await expect(editedRow).toContainText('₹799')
 
     // A confirmed booking blocks the delete.
     const userToken = await registerViaApi(
@@ -423,8 +428,7 @@ test('D8. admin create → edit → delete blocked with bookings → delete allo
       `deep-${runId().toLowerCase()}@ticketbox.test`,
     )
     const bookingId = await bookViaApi(request, userToken, eventId, 2)
-    await page.goto('/admin')
-    const rowWithBooking = page.locator('tr', { hasText: code })
+    const rowWithBooking = await gotoAdminRow(page, code)
     await rowWithBooking.getByRole('button', { name: 'Delete' }).click()
     await page
       .getByRole('button', { name: 'Delete event', exact: true })
@@ -463,9 +467,7 @@ test('D9. admin add-seats rejects invalid input and leaves seats unchanged', asy
     await loginViaUI(page, ADMIN_EMAIL, ADMIN_PASSWORD)
     ctx.setUserToken(await storedAccessToken(page))
 
-    await page.goto('/admin')
-    const row = page.locator('tr', { hasText: event.code })
-    await expect(row).toBeVisible()
+    const row = await gotoAdminRow(page, event.code)
     const input = row.getByPlaceholder('Seats')
 
     for (const bad of ['0', '-5', '1.5']) {

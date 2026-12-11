@@ -183,11 +183,10 @@ describe('EventDetailPage (deep)', () => {
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
     await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
-    // The same message appears twice by design: once in the
-    // BookingConfirmation panel and once in the toast.
+    // Announced exactly once: the BookingConfirmation panel (no toast duplicate).
     expect(
       await screen.findAllByText(/booked 2 tickets for rock night live/i),
-    ).toHaveLength(2)
+    ).toHaveLength(1)
     expect(
       screen.queryByRole('dialog', { name: /confirm booking/i }),
     ).not.toBeInTheDocument()
@@ -201,11 +200,11 @@ describe('EventDetailPage (deep)', () => {
     mockedBookEvent.mockResolvedValue(confirmedBooking())
     renderDetail()
     await screen.findByText('Rock Night Live')
-    expect(screen.getByText('₹0 × 1 =')).toBeInTheDocument()
+    expect(screen.getByText('Free × 1 =')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /book 1 ticket/i }))
     const dialog = await screen.findByRole('dialog', {
       name: /confirm booking/i,
     })
-    expect(within(dialog).getByText(/total: ₹0/i)).toBeInTheDocument()
+    expect(within(dialog).getByText(/total: free/i)).toBeInTheDocument()
   })
 })

@@ -134,17 +134,13 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('region', { name: /event discovery/i })).toBeInTheDocument()
   })
 
-  it('prioritizes the hero image and reserves its intrinsic dimensions', () => {
+  it('renders the hero plate as a decorative background (no <img> to break or fetch on mobile)', () => {
     mockedListEvents.mockReturnValue(new Promise(() => {}))
     renderWithProviders(<DashboardPage />)
 
-    const hero = screen
-      .getByRole('region', { name: /event discovery/i })
-      .querySelector('img')
-    expect(hero).toHaveAttribute('fetchpriority', 'high')
-    expect(hero).toHaveAttribute('width', '1440')
-    expect(hero).toHaveAttribute('height', '720')
-    expect(hero).not.toHaveAttribute('loading', 'lazy')
+    const region = screen.getByRole('region', { name: /event discovery/i })
+    expect(region.querySelector('img')).toBeNull()
+    expect(region.querySelector('.hero-plate')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('shows skeletons while loading', () => {

@@ -8,7 +8,7 @@ import {
   eventMonth,
   formatEventDate,
   formatEventTime,
-  formatINR,
+  formatPrice,
 } from '../utils/format'
 
 interface EventCardProps {
@@ -34,21 +34,25 @@ export default function EventCard({ event }: EventCardProps) {
         ? { label: 'Book tickets', reason: undefined }
         : { label: 'Booking unavailable', reason: 'Tickets cannot be booked for this event.' }
   const disabled = reason !== undefined
-  const priceLabel =
-    Number(event.ticket_price) === 0 ? 'Free' : formatINR(event.ticket_price)
+  const priceLabel = formatPrice(event.ticket_price)
 
   // The stamp animates only when seats hit zero while the page is open
-  // (cold loads render it at rest — no grid-wide stampede).
+  // (cold loads render it at rest — no grid-wide stampede). Tracked per
+  // event id so a reused component can never replay a cold stamp.
   const [stampAnimating, setStampAnimating] = useState(false)
-  const prevSoldOutRef = useRef(soldOut)
+  const prevSoldOutRef = useRef<{ id: string; soldOut: boolean }>({
+    id: event.id,
+    soldOut,
+  })
   useEffect(() => {
-    if (soldOut && !prevSoldOutRef.current) {
-      setStampAnimating(true)
-      const timer = window.setTimeout(() => setStampAnimating(false), 300)
-      return () => window.clearTimeout(timer)
-    }
-    prevSoldOutRef.current = soldOut
-  }, [soldOut])
+    const prev = prevSoldOutRef.current
+    const becameSoldOut = prev.id === event.id && soldOut && !prev.soldOut
+    prevSoldOutRef.current = { id: event.id, soldOut }
+    if (!becameSoldOut) return
+    setStampAnimating(true)
+    const timer = window.setTimeout(() => setStampAnimating(false), 300)
+    return () => window.clearTimeout(timer)
+  }, [event.id, soldOut])
 
   const ctaClass =
     'inline-flex min-h-11 items-center px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:bg-line disabled:text-ink'
@@ -85,9 +89,9 @@ export default function EventCard({ event }: EventCardProps) {
             {event.code}
           </p>
         </div>
-        <h3 className="mt-1.5 font-display text-[21px] font-bold leading-snug tracking-[-0.015em] text-ink [overflow-wrap:anywhere] group-hover:underline group-hover:decoration-primary group-hover:decoration-2 group-hover:underline-offset-4 group-focus-within:underline group-focus-within:decoration-primary group-focus-within:decoration-2 group-focus-within:underline-offset-4">
+        <h4 className="mt-1.5 font-display text-[21px] font-bold leading-snug tracking-[-0.015em] text-ink [overflow-wrap:anywhere] group-focus-within:underline group-focus-within:decoration-primary group-focus-within:decoration-2 group-focus-within:underline-offset-4">
           {event.name}
-        </h3>
+        </h4>
         <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">
           {event.venue}
         </p>
@@ -106,8 +110,8 @@ export default function EventCard({ event }: EventCardProps) {
               </span>
               {!started && (
                 <span
-                  className={`inline-block border-2 border-primary px-2.5 py-1 font-display text-xs font-extrabold text-danger ${
-                    stampAnimating ? 'stamp-in' : '-rotate-4'
+                  className={`inline-block -rotate-4 border-2 border-primary px-2.5 py-1 font-display text-xs font-extrabold text-danger ${
+                    stampAnimating ? 'stamp-in' : ''
                   }`}
                 >
                   Sold out
@@ -124,7 +128,12 @@ export default function EventCard({ event }: EventCardProps) {
             </span>
           )}
           <span className="flex-1" />
-          {disabled ? (
+          {disabled && soldOut && !started ? (
+            // The stamp already states sold-out once; a second disabled
+            // "Sold out" button would just duplicate it (and its title
+            // tooltip is unreachable by keyboard/touch anyway).
+            null
+          ) : disabled ? (
             <button
               type="button"
               disabled

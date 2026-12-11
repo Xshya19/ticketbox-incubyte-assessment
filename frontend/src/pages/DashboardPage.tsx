@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useEvents } from '../hooks/useEvents'
 import { useSearch } from '../hooks/useSearch'
 import { hasActiveFilters } from '../api/events'
@@ -9,6 +9,11 @@ import SearchFilters from '../components/SearchFilters'
 import Skeleton from '../components/Skeleton'
 
 const PAGE_SIZE = 10
+
+const MONTH_FORMAT = new Intl.DateTimeFormat('en-IN', {
+  month: 'long',
+  year: 'numeric',
+})
 
 export default function DashboardPage() {
   const results = useRef<HTMLElement>(null)
@@ -33,25 +38,55 @@ export default function DashboardPage() {
     applyFilters(filters)
     results.current?.focus({ preventScroll: true })
   }
-  // Month groups in first-appearance order (the API returns upcoming
-  // events chronologically; grouping must never reorder them).
-  const monthGroups = (() => {
+  // Month groups sorted chronologically (unknown dates last), events
+  // sorted within each group — never trust response order alone.
+  const monthGroups = useMemo(() => {
     if (!data) return []
-    const groups: Array<{ key: string; label: string; events: typeof data.results }> = []
-    for (const event of data.results) {
-      const date = new Date(event.date_time)
-      const key = Number.isNaN(date.getTime())
-        ? 'unknown'
-        : `${date.getFullYear()}-${date.getMonth()}`
-      const label = Number.isNaN(date.getTime())
-        ? 'Date to be announced'
-        : new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(date)
-      const existing = groups.find((g) => g.key === key)
-      if (existing) existing.events.push(event)
-      else groups.push({ key, label, events: [event] })
+    type Group = {
+      key: string
+      sortKey: number
+      label: string
+      events: typeof data.results
     }
-    return groups
-  })()
+    const byKey = new Map<string, Group>()
+    for (const event of data.results) {
+      const time = Date.parse(event.date_time)
+      const valid = !Number.isNaN(time)
+      const date = valid ? new Date(time) : null
+      const key = date ? `${date.getFullYear()}-${date.getMonth()}` : 'unknown'
+      const existing = byKey.get(key)
+      const group: Group = existing ?? {
+        key,
+        sortKey: date ? date.getFullYear() * 12 + date.getMonth() : Infinity,
+        label: date ? MONTH_FORMAT.format(date) : 'Date to be announced',
+        events: [],
+      }
+      group.events.push(event)
+      byKey.set(key, group)
+    }
+    return [...byKey.values()]
+      .sort((a, b) => a.sortKey - b.sortKey)
+      .map((group) => ({
+        ...group,
+        events: [...group.events].sort(
+          (a, b) => Date.parse(a.date_time) - Date.parse(b.date_time),
+        ),
+      }))
+  }, [data])
+
+  // Cross-blur reveal only on the skeleton→content swap, never on every
+  // pagination/filter change (motion restraint for routine actions).
+  const [justLoaded, setJustLoaded] = useState(false)
+  const wasLoadingRef = useRef(isLoading)
+  useEffect(() => {
+    const wasLoading = wasLoadingRef.current
+    wasLoadingRef.current = isLoading
+    if (wasLoading && !isLoading) {
+      setJustLoaded(true)
+      const timer = window.setTimeout(() => setJustLoaded(false), 450)
+      return () => window.clearTimeout(timer)
+    }
+  }, [isLoading])
 
   const handleClear = () => {
     clearFilters()
@@ -68,9 +103,9 @@ export default function DashboardPage() {
       <section
         role="region"
         aria-label="Event discovery"
-        className="grid border-b-4 border-ink sm:grid-cols-[minmax(0,1fr)_340px]"
+        className="grid border-b-4 border-ink lg:grid-cols-[minmax(0,1fr)_340px]"
       >
-        <div className="flex flex-col items-start justify-center py-8 pr-0 sm:py-10 sm:pr-10">
+        <div className="flex flex-col items-start justify-center py-8 pr-0 sm:py-10 lg:pr-10">
           <h1 className="max-w-xl text-balance font-display text-4xl font-extrabold leading-[1.02] tracking-[-0.035em] text-ink sm:text-6xl">
             Find your next great night out.
           </h1>
@@ -84,17 +119,11 @@ export default function DashboardPage() {
             Find events
           </a>
         </div>
-        <div className="relative hidden min-h-[220px] overflow-hidden sm:block">
-          <img
-            src="/theater.webp"
-            alt=""
-            aria-hidden="true"
-            fetchPriority="high"
-            width={1440}
-            height={720}
-            className="absolute inset-0 h-full w-full object-cover object-[64%_48%] [filter:grayscale(0.35)_sepia(0.25)]"
-          />
-          <div aria-hidden="true" className="absolute inset-0 bg-ink/20" />
+        {/* CSS background gated at lg (see .hero-plate): phones never
+            download an image that layout would hide, and there is no
+            broken-image state at any width. */}
+        <div aria-hidden="true" className="hero-plate relative hidden min-h-[220px] lg:block">
+          <div className="absolute inset-0 bg-ink/20" />
         </div>
       </section>
 
@@ -107,7 +136,12 @@ export default function DashboardPage() {
         />
       </div>
 
-      <section ref={results} tabIndex={-1} aria-label="Event results" className="mt-6">
+      <section
+        ref={results}
+        tabIndex={-1}
+        aria-label="Event results"
+        className="mt-6 focus:outline-none"
+      >
         {isLoading ? (
           <Skeleton variant="rows" count={6} label="Loading events" />
         ) : isError ? (
@@ -169,7 +203,7 @@ export default function DashboardPage() {
                   {activeFilterLabels.map((label) => (
                     <span
                       key={label}
-                      className="border border-control-edge bg-card px-3 py-1 text-xs font-medium text-muted"
+                      className="border border-control-edge bg-card px-3 py-1 text-xs font-medium text-muted [overflow-wrap:anywhere]"
                     >
                       {label}
                     </span>
@@ -177,7 +211,7 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     onClick={handleClearWithFocus}
-                    className="min-h-11 px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    className="min-h-11 px-3 text-sm font-semibold text-primary-hover underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
                     Clear all
                   </button>
@@ -187,7 +221,7 @@ export default function DashboardPage() {
             <div
               data-testid="event-grid"
               key={`${filterKey}-${page}`}
-              className="reveal-in"
+              className={justLoaded ? 'reveal-in' : undefined}
             >
               {monthGroups.map((group) => (
                 <section key={group.key} aria-label={group.label} className="mt-8 first:mt-0">
@@ -196,8 +230,7 @@ export default function DashboardPage() {
                       {group.label}
                     </h3>
                     <span className="text-xs font-semibold text-muted tabular-nums">
-                      {group.events.length}{' '}
-                      {group.events.length === 1 ? 'event' : 'events'}
+                      {group.events.length} on this page
                     </span>
                   </div>
                   <div>

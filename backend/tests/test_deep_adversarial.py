@@ -937,15 +937,16 @@ def test_search_q_alone_does_not_lift_upcoming_filter(api_client):
 
 @pytest.mark.django_db
 def test_search_negative_min_price_returns_200(api_client):
-    """PROBE: the plan sets no minimum for a price filter; a negative
-    bound is degenerate but must not error."""
+    """Hardening: price bounds are validated non-negative (min_value=0),
+    so a negative bound is a 400 VALIDATION_ERROR, not a silent filter."""
     client, _user = _authed_client(api_client, "adv-search13@example.com")
     _seed_matrix()
 
     response = client.get(SEARCH_URL, {"min_price": "-5"})
 
-    assert response.status_code == 200
-    assert response.data["count"] == 5
+    assert response.status_code == 400
+    assert response.data["error"]["code"] == "VALIDATION_ERROR"
+    assert "min_price" in response.data["error"]["details"]
 
 
 @pytest.mark.django_db

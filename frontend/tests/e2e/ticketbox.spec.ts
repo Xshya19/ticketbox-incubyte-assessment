@@ -8,6 +8,7 @@ import {
   createEvent,
   futureEventLocalDate,
   getEventSeats,
+  gotoAdminRow,
   loginViaUI,
   openEventDetail,
   registerViaUI,
@@ -142,7 +143,7 @@ test('4. admin creates event → appears on dashboard', async ({
     await page.getByLabel('Ticket price (₹)').fill('499')
     await page.getByLabel('Seats available').fill('30')
     await page.getByRole('button', { name: 'Create event' }).click()
-    await expect(page.locator('tr', { hasText: code })).toBeVisible()
+    await gotoAdminRow(page, code)
 
     // The new event is findable on the dashboard.
     const card = await searchEventCard(page, name)
@@ -176,14 +177,13 @@ test('5. admin adds seats to sold-out event → Book re-enables', async ({
 
     // Sold out on the dashboard first.
     const soldOutCard = await searchEventCard(page, event.name)
+    await expect(soldOutCard.getByText('Sold out')).toBeVisible()
     await expect(
-      soldOutCard.getByRole('button', { name: 'Sold out' }),
-    ).toBeDisabled()
+      soldOutCard.getByRole('link', { name: /book tickets/i }),
+    ).toHaveCount(0)
 
     // Admin adds 5 seats from the admin table.
-    await page.goto('/admin')
-    const row = page.locator('tr', { hasText: event.code })
-    await expect(row).toBeVisible()
+    const row = await gotoAdminRow(page, event.code)
     await row.getByPlaceholder('Seats').fill('5')
     await row.getByRole('button', { name: 'Add seats' }).click()
     await expect(row).toContainText('5/5')
@@ -198,7 +198,7 @@ test('5. admin adds seats to sold-out event → Book re-enables', async ({
   }
 })
 
-test('6. sold-out event shows disabled Book button', async ({
+test('6. sold-out event shows the Sold out stamp and no book action', async ({
   page,
   request,
 }) => {
@@ -212,8 +212,8 @@ test('6. sold-out event shows disabled Book button', async ({
     ctx.setUserToken(await storedAccessToken(page))
 
     const card = await searchEventCard(page, event.name)
-    const button = card.getByRole('button', { name: 'Sold out' })
-    await expect(button).toBeDisabled()
+    await expect(card.getByText('Sold out')).toBeVisible()
+    await expect(card.getByRole('link', { name: /book tickets/i })).toHaveCount(0)
     await expect(card).toContainText('No seats left')
   } finally {
     await ctx.cleanup()

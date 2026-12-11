@@ -28,7 +28,7 @@ export default function BookingConfirmation({ message }: { message: string }) {
           d="M14 27l8 8 16-16"
         />
       </svg>
-      <p className="flex-1 font-display text-lg font-bold">{message}</p>
+      <p className="min-w-0 flex-1 font-display text-lg font-bold [overflow-wrap:anywhere]">{message}</p>
       <span className="inline-block -rotate-4 border-2 border-success px-3 py-1 font-display text-sm font-extrabold text-success">
         Booked
       </span>

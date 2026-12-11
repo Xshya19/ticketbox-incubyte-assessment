@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
@@ -25,7 +27,7 @@ class LoginSerializer(serializers.Serializer):
     """Login input: email + password, nothing else."""
 
     email = serializers.EmailField()
-    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
 
     def validate_email(self, value: str) -> str:
         # Emails are stored lowercased (B1); normalise at the boundary
@@ -49,8 +51,8 @@ class RegisterSerializer(serializers.Serializer):
         # so a second spelling of an existing address is caught.
         return value.lower()
 
-    password = serializers.CharField(write_only=True, trim_whitespace=False)
-    password2 = serializers.CharField(write_only=True, trim_whitespace=False)
+    password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
+    password2 = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
 
     def validate_password(self, value: str) -> str:
         has_letter = any(char.isalpha() for char in value)
@@ -62,4 +64,12 @@ class RegisterSerializer(serializers.Serializer):
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if attrs["password"] != attrs["password2"]:
             raise serializers.ValidationError({"password2": "Passwords do not match."})
+        # The AUTH_PASSWORD_VALIDATORS in settings were dead config until
+        # now: enforce similarity/common/numeric rules at the API boundary
+        # (seeded/demo users created via the ORM are unaffected).
+        candidate = CustomUser(email=attrs["email"], full_name=attrs["full_name"])
+        try:
+            validate_password(attrs["password"], user=candidate)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)}) from exc
         return attrs

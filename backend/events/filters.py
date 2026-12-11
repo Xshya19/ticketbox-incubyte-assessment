@@ -8,6 +8,8 @@ matches name OR venue case-insensitively. Cross-field rules
 service layer, which owns rules.
 """
 
+from decimal import Decimal
+
 from django.db.models import Q, QuerySet
 from rest_framework import serializers
 
@@ -17,13 +19,17 @@ from events.models import Event
 class EventSearchSerializer(serializers.Serializer):
     """Query params for GET /api/events/search."""
 
-    q = serializers.CharField(required=False)
+    q = serializers.CharField(required=False, max_length=200)
     category = serializers.ChoiceField(choices=Event.Category.choices, required=False)
-    venue = serializers.CharField(required=False)
+    venue = serializers.CharField(required=False, max_length=200)
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)
-    min_price = serializers.DecimalField(max_digits=10, decimal_places=2, required=False)
-    max_price = serializers.DecimalField(max_digits=10, decimal_places=2, required=False)
+    min_price = serializers.DecimalField(
+        max_digits=10, decimal_places=2, required=False, min_value=Decimal("0")
+    )
+    max_price = serializers.DecimalField(
+        max_digits=10, decimal_places=2, required=False, min_value=Decimal("0")
+    )
 
 
 def apply_search_filters(queryset: QuerySet, params: dict) -> QuerySet:

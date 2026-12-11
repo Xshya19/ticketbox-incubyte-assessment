@@ -14,7 +14,7 @@ const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'other']
  * full outline (web-design-guidelines: focus must be clearly visible),
  * mouse focus only darkens the underline. */
 const inputClass =
-  'min-h-11 w-full border-b-2 border-control-edge bg-transparent px-0 py-2 text-base text-ink focus:border-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus sm:text-sm'
+  'min-h-11 w-full border-b-2 border-control-edge bg-transparent px-0 py-2 text-base text-ink placeholder:text-muted focus:border-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus lg:text-sm'
 
 /**
  * Search + filter bar. All fields are controlled and filters apply on
@@ -152,6 +152,9 @@ export default function SearchFilters({
           </label>
           <input
             id="search-q"
+            name="q"
+            autoComplete="off"
+            spellCheck={false}
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -201,6 +204,7 @@ export default function SearchFilters({
           </label>
           <select
             id="search-category"
+            name="category"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
             className={inputClass}
@@ -208,7 +212,7 @@ export default function SearchFilters({
             <option value="">All categories</option>
             {CATEGORIES.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {c[0].toUpperCase() + c.slice(1)}
               </option>
             ))}
           </select>
@@ -222,6 +226,9 @@ export default function SearchFilters({
           </label>
           <input
             id="search-venue"
+            name="venue"
+            autoComplete="off"
+            spellCheck={false}
             type="text"
             value={venue}
             onChange={(e) => setVenue(e.target.value)}
@@ -238,6 +245,7 @@ export default function SearchFilters({
           </label>
           <input
             id="search-from"
+            name="date_from"
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
@@ -252,6 +260,7 @@ export default function SearchFilters({
           </label>
           <input
             id="search-to"
+            name="date_to"
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
@@ -270,6 +279,7 @@ export default function SearchFilters({
             </label>
             <input
               id="search-min-price"
+              name="min_price"
               type="number"
               inputMode="decimal"
               min={0}
@@ -290,6 +300,7 @@ export default function SearchFilters({
             </label>
             <input
               id="search-max-price"
+              name="max_price"
               type="number"
               inputMode="decimal"
               min={0}

@@ -43,7 +43,7 @@ describe('TicketPicker', () => {
     expect(screen.getByLabelText(/number of tickets/i)).toHaveValue(2)
   })
 
-  it('typing a number above the seats available clamps it with a message', async () => {
+  it('typing above the seats available warns without rewriting, then clamps on blur', async () => {
     const user = userEvent.setup()
     renderWithProviders(
       <TicketPicker
@@ -54,8 +54,11 @@ describe('TicketPicker', () => {
     const input = screen.getByLabelText(/number of tickets/i)
     await user.clear(input)
     await user.type(input, '99')
-    expect(input).toHaveValue(42)
+    // Not rewritten mid-keystroke; the warning carries the limit.
+    expect(input).toHaveValue(99)
     expect(screen.getByText(/only 42 seats left/i)).toBeInTheDocument()
+    await user.tab()
+    expect(input).toHaveValue(42)
   })
 
   it('updates the total price live as the count changes', async () => {
@@ -87,8 +90,7 @@ describe('TicketPicker', () => {
     expect(
       screen.getByText(
         (_, element) =>
-          element?.tagName === 'P' &&
-          element.textContent ===
+          element?.textContent ===
             '₹9,99,99,999.99 × 2147483647 = ₹2,14,74,83,64,67,85,25,163.53',
       ),
     ).toBeInTheDocument()

@@ -24,7 +24,7 @@ export function formatINR(value: string | number, quantity = 1): string {
   const decimal = typeof value === 'string' && /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(value)
   if (!decimal || !Number.isSafeInteger(quantity)) {
     const amount = Number(value) * quantity
-    if (!Number.isFinite(amount)) return '₹0'
+    if (!Number.isFinite(amount)) return '—'
     return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
   }
 
@@ -34,6 +34,15 @@ export function formatINR(value: string | number, quantity = 1): string {
   const whole = (totalPaise / 100n).toLocaleString('en-IN')
   const fraction = String(totalPaise % 100n).padStart(2, '0').replace(/0+$/, '')
   return `₹${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`
+}
+
+/** Unit-price display: zero reads "Free" (never a red ₹0), corrupt
+ * data reads "—" rather than silently looking free. */
+export function formatPrice(value: string | number): string {
+  const amount = Number(value)
+  if (!Number.isFinite(amount)) return '—'
+  if (amount === 0) return 'Free'
+  return formatINR(value)
 }
 
 export function formatEventDate(dateTime: string): string {

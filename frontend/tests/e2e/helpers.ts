@@ -43,15 +43,20 @@ export interface CreatedEvent {
   seats_available: number
 }
 
-export async function adminToken(
-  request: APIRequestContext,
-): Promise<string> {
-  const res = await request.post(`${API_URL}/auth/login`, {
-    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
-  })
-  expect(res.ok()).toBeTruthy()
-  const body = await res.json()
-  return body.access as string
+let cachedAdminToken: Promise<string> | null = null
+
+export function adminToken(request: APIRequestContext): Promise<string> {
+  // One admin login per suite process: the login endpoint is rate
+  // throttled per (IP, email), and re-logging-in per helper call trips it.
+  cachedAdminToken ??= (async () => {
+    const res = await request.post(`${API_URL}/auth/login`, {
+      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+    })
+    expect(res.ok()).toBeTruthy()
+    const body = await res.json()
+    return body.access as string
+  })()
+  return cachedAdminToken
 }
 
 export async function createEvent(
@@ -222,6 +227,26 @@ export async function bookTicketsOnDetail(
   await expect(page.getByTestId('booking-confirmation')).toContainText(
     `Booked ${count} ${count === 1 ? 'ticket' : 'tickets'} for ${name}`,
   )
+}
+
+/**
+ * Go to the admin table page that contains a row (events are paginated
+ * 10 per page, date-ordered — a freshly created event is not always on
+ * page 1 once the disposable DB accumulates fixtures).
+ */
+export async function gotoAdminRow(page: Page, code: string) {
+  await page.goto('/admin')
+  await page.getByRole('heading', { name: 'Admin' }).waitFor()
+  const row = page.locator('tr', { hasText: code })
+  for (let i = 0; i < 12; i++) {
+    if (await row.first().isVisible().catch(() => false)) break
+    const next = page.getByRole('button', { name: 'Next', exact: true })
+    if (await next.isDisabled().catch(() => true)) break
+    await next.click()
+    await page.waitForTimeout(400)
+  }
+  await expect(row.first()).toBeVisible()
+  return row.first()
 }
 
 /** Seats shown on the detail page ("20 seats left" / "Only 3 seats left"). */

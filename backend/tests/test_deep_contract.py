@@ -306,13 +306,16 @@ def test_login_empty_password_is_validation_error(api_client):
 
 
 @pytest.mark.django_db
-def test_refresh_success_returns_only_access(api_client):
+def test_refresh_success_returns_access_and_rotated_refresh(api_client):
+    """Rotation contract: the response carries the new access token AND
+    the replacement refresh token (the presented one is blacklisted)."""
     refresh = _register(api_client).data["refresh"]
 
     response = api_client.post(REFRESH_URL, {"refresh": refresh}, format="json")
 
     assert response.status_code == 200
-    assert set(response.data.keys()) == {"access"}, response.data
+    assert set(response.data.keys()) == {"access", "refresh"}, response.data
+    assert response.data["refresh"] != refresh
     token = AccessToken(response.data["access"])
     assert token["email"] == "aayush@example.com"
 

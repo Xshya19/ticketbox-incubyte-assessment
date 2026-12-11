@@ -6,6 +6,7 @@ envelope (plan §5.4): ``{"error": {"code", "message", "details?"}}``.
 """
 
 from django.contrib.auth import get_user_model
+from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
@@ -19,6 +20,7 @@ from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from accounts.serializers import LoginSerializer, RegisterSerializer, UserSerializer
 from accounts.services import authenticate_user, issue_tokens, register_user
 from core.exceptions import INVALID_TOKEN_MESSAGE, error_response
+from core.throttling import LoginRateThrottle, RefreshRateThrottle, RegisterRateThrottle
 
 INVALID_CREDENTIALS_MESSAGE = "Email or password is incorrect."
 
@@ -31,6 +33,7 @@ class RegisterView(APIView):
     """POST /api/auth/register — public. Creates the user and logs them in."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [RegisterRateThrottle]
 
     def post(self, request: Request) -> Response:
         serializer = RegisterSerializer(data=request.data)
@@ -58,6 +61,7 @@ class LoginView(APIView):
     """
 
     permission_classes = [AllowAny]
+    throttle_classes = [LoginRateThrottle]
 
     def post(self, request: Request) -> Response:
         serializer = LoginSerializer(data=request.data)
@@ -74,10 +78,13 @@ class LoginView(APIView):
 
 class RefreshView(APIView):
     """POST /api/auth/refresh — public. Exchanges a refresh token for a
-    new access token. An invalid or expired refresh token is 401
+    new access token. Refresh tokens rotate on every use (the presented
+    token is blacklisted), so the response carries the replacement
+    refresh token too. An invalid or expired refresh token is 401
     INVALID_TOKEN."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [RefreshRateThrottle]
 
     def post(self, request: Request) -> Response:
         serializer = TokenRefreshSerializer(data=request.data)
@@ -94,14 +101,52 @@ class RefreshView(APIView):
         except ValidationError:
             return _validation_error(serializer)
         try:
-            refresh = RefreshToken(request.data["refresh"])
+            # Read claims from the replacement token: the presented one
+            # was just blacklisted by rotation, so verifying it again
+            # would raise TokenError outside the contract errors above.
+            presented = serializer.validated_data.get("refresh") or request.data["refresh"]
+            refresh = RefreshToken(str(presented))
             user = get_user_model().objects.get(
                 pk=refresh[jwt_api_settings.USER_ID_CLAIM], is_active=True
             )
-        except (KeyError, TypeError, ValueError, get_user_model().DoesNotExist):
+        except (
+            KeyError,
+            TypeError,
+            ValueError,
+            TokenError,
+            TokenBackendError,
+            get_user_model().DoesNotExist,
+        ):
             return error_response("INVALID_TOKEN", INVALID_TOKEN_MESSAGE, status=401)
 
         access = AccessToken(serializer.validated_data["access"])
         access["email"] = user.email
         access["role"] = user.role
-        return Response({"access": str(access)})
+        body = {"access": str(access)}
+        # Rotation: the serializer returns the replacement refresh token
+        # (a RefreshToken object — serialise it to its JWT string).
+        if serializer.validated_data.get("refresh"):
+            body["refresh"] = str(serializer.validated_data["refresh"])
+        return Response(body)
+
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField(trim_whitespace=False)
+
+
+class LogoutView(APIView):
+    """POST /api/auth/logout — blacklist the presented refresh token so
+    it can never be exchanged for access tokens again."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [RefreshRateThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = LogoutSerializer(data=request.data)
+        if not serializer.is_valid():
+            return _validation_error(serializer)
+        try:
+            RefreshToken(serializer.validated_data["refresh"]).blacklist()
+        except (TokenError, TokenBackendError, AuthenticationFailed):
+            return error_response("INVALID_TOKEN", INVALID_TOKEN_MESSAGE, status=401)
+        return Response({"detail": "Logged out."}, status=200)

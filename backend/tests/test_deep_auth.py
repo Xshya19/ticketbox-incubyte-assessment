@@ -365,18 +365,36 @@ def test_refresh_with_access_token_is_rejected(api_client):
 
 
 @pytest.mark.django_db
-def test_refresh_token_reuse_succeeds_no_rotation(api_client):
-    """Plan A13: no rotation, no blacklist. Re-using a refresh token
-    must still work — documented behaviour, not a bug. If rotation is
-    ever introduced, this test must be updated, not silently kept."""
+def test_refresh_rotates_and_blacklists_presented_token(api_client):
+    """Rotation (hardening): each refresh returns a NEW refresh token
+    and blacklists the presented one — reuse of the old token is 401,
+    while the replacement keeps the session alive."""
     _client, _user, tokens = _authed(api_client, "refresh-reuse@example.com")
 
     first = api_client.post(REFRESH_URL, {"refresh": tokens["refresh"]}, format="json")
-    second = api_client.post(REFRESH_URL, {"refresh": tokens["refresh"]}, format="json")
-
     assert first.status_code == 200
+    assert first.data["access"]
+    assert first.data["refresh"] and first.data["refresh"] != tokens["refresh"]
+
+    reused = api_client.post(REFRESH_URL, {"refresh": tokens["refresh"]}, format="json")
+    assert reused.status_code == 401
+    assert _err(reused)["code"] == "INVALID_TOKEN"
+
+    second = api_client.post(REFRESH_URL, {"refresh": first.data["refresh"]}, format="json")
     assert second.status_code == 200
-    assert first.data["access"] and second.data["access"]
+    assert second.data["access"]
+
+
+@pytest.mark.django_db
+def test_logout_blacklists_refresh_token(api_client):
+    _client, _user, tokens = _authed(api_client, "logout@example.com")
+
+    out = api_client.post("/api/auth/logout", {"refresh": tokens["refresh"]}, format="json")
+    assert out.status_code == 200
+
+    refreshed = api_client.post(REFRESH_URL, {"refresh": tokens["refresh"]}, format="json")
+    assert refreshed.status_code == 401
+    assert _err(refreshed)["code"] == "INVALID_TOKEN"
 
 
 @pytest.mark.django_db
@@ -858,11 +876,12 @@ def test_login_rejects_empty_password(api_client):
 
 @pytest.mark.django_db
 def test_password_exactly_8_chars_with_letter_and_digit_accepted(api_client):
-    response = _register(api_client, password="Abcdef12")
+    # 8 chars exactly — and not on Django's common-password list.
+    response = _register(api_client, password="Xk9!mz72")
 
     assert response.status_code == 201, response.data
     login = api_client.post(
-        LOGIN_URL, {"email": "aayush@example.com", "password": "Abcdef12"}, format="json"
+        LOGIN_URL, {"email": "aayush@example.com", "password": "Xk9!mz72"}, format="json"
     )
     assert login.status_code == 200
 
@@ -890,27 +909,34 @@ def test_password_without_letter_or_digit_rejected(api_client, password):
 
 
 @pytest.mark.django_db
-def test_very_long_password_registers_and_logs_in(api_client):
-    long_password = "Aa1" + "x" * 197  # 200 chars, letter + digit present
-
-    response = _register(api_client, password=long_password)
-
+def test_password_length_cap_128_accepted_129_rejected(api_client):
+    # Hashing-DoS bound: passwords are capped at 128 chars (the previous
+    # unbounded behavior accepted a 200-char password here).
+    accepted = ("Xk9!mz72Qv!-" * 11)[:128]
+    assert len(accepted) == 128
+    response = _register(api_client, password=accepted)
     assert response.status_code == 201, response.data
     login = api_client.post(
-        LOGIN_URL, {"email": "aayush@example.com", "password": long_password}, format="json"
+        LOGIN_URL, {"email": "aayush@example.com", "password": accepted}, format="json"
     )
     assert login.status_code == 200
+
+    rejected = _register(
+        api_client, email="second@example.com", password=accepted + "x"
+    )
+    assert rejected.status_code == 400
+    assert _err(rejected)["code"] == "VALIDATION_ERROR"
 
 
 @pytest.mark.django_db
 def test_password_with_surrounding_spaces_is_verbatim(api_client):
     """Passwords are not trimmed: registering with spaces and logging
     in with the trimmed password must fail; the exact password works."""
-    padded = "  Passw0rd1  "
+    padded = "  Xk9!mz72Q  "
     assert _register(api_client, password=padded).status_code == 201
 
     trimmed = api_client.post(
-        LOGIN_URL, {"email": "aayush@example.com", "password": "Passw0rd1"}, format="json"
+        LOGIN_URL, {"email": "aayush@example.com", "password": "Xk9!mz72Q"}, format="json"
     )
     assert trimmed.status_code == 400
     assert _err(trimmed)["code"] == "INVALID_CREDENTIALS"

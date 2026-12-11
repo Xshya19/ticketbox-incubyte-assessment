@@ -46,4 +46,4 @@ class BookingSerializer(serializers.ModelSerializer):
 class BookTicketsSerializer(serializers.Serializer):
     """Input for ``POST /api/events/{id}/book``: ``{"tickets": 2}``."""
 
-    tickets = StrictIntegerField(min_value=1)
+    tickets = StrictIntegerField(min_value=1, max_value=2147483647)

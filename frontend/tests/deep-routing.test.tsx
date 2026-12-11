@@ -168,8 +168,9 @@ describe('App routing (deep)', () => {
     await keyboard.tab()
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveFocus()
     await keyboard.click(screen.getByRole('link', { name: 'My bookings' }))
-    await screen.findByRole('heading', { name: 'My bookings' })
-    expect(document.getElementById('app-content')).toHaveFocus()
+    const heading = await screen.findByRole('heading', { name: 'My bookings' })
+    // Focus lands on the new page's heading (announced by screen readers).
+    expect(heading).toHaveFocus()
   })
 
   it('the header shows the Admin link for an admin', async () => {

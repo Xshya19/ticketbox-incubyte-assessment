@@ -12,29 +12,20 @@ import {
 } from './helpers'
 
 /**
- * axe-core accessibility gate over the rebuilt surfaces. Zero
- * serious/critical violations are allowed; moderate/minor findings are
- * printed for the audit record but do not fail the build.
+ * axe-core accessibility gate over the rebuilt surfaces: zero
+ * violations of any impact are allowed (the suite currently reports
+ * none at all, including moderate/minor).
  */
-async function expectNoSeriousViolations(page: Page, surface: string) {
+async function expectNoViolations(page: Page, surface: string) {
   const results = await new AxeBuilder({ page }).analyze()
-  const blocking = results.violations.filter(
-    (v) => v.impact === 'serious' || v.impact === 'critical',
-  )
-  const rest = results.violations.filter(
-    (v) => v.impact !== 'serious' && v.impact !== 'critical',
-  )
-  if (rest.length > 0) {
-    console.log(
-      `[axe:${surface}] non-blocking violations: ${rest
-        .map((v) => `${v.id} (${v.impact}) x${v.nodes.length}`)
-        .join(', ')}`,
-    )
-  }
   expect(
-    blocking,
-    `${surface} serious/critical axe violations: ${JSON.stringify(
-      blocking.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target) })),
+    results.violations,
+    `${surface} axe violations: ${JSON.stringify(
+      results.violations.map((v) => ({
+        id: v.id,
+        impact: v.impact,
+        nodes: v.nodes.map((n) => n.target),
+      })),
       null,
       2,
     )}`,
@@ -44,7 +35,7 @@ async function expectNoSeriousViolations(page: Page, surface: string) {
 test('a11y: login page has no serious axe violations', async ({ page }) => {
   await page.goto('/login')
   await page.getByRole('heading', { name: 'Log in' }).waitFor()
-  await expectNoSeriousViolations(page, 'login')
+  await expectNoViolations(page, 'login')
 })
 
 test('a11y: dashboard, detail, bookings and admin have no serious violations', async ({
@@ -58,14 +49,19 @@ test('a11y: dashboard, detail, bookings and admin have no serious violations', a
     ctx.setUserToken(await storedAccessToken(page))
 
     await page.getByTestId('event-grid').waitFor()
-    await expectNoSeriousViolations(page, 'dashboard')
+    // Let the skeleton→content reveal finish: axe measures rendered
+    // opacity/blur, and mid-animation frames misreport contrast.
+    await page.waitForTimeout(700)
+    await expectNoViolations(page, 'dashboard')
 
     await openEventDetail(page, event.name)
-    await expectNoSeriousViolations(page, 'event detail')
+    await page.waitForTimeout(500)
+    await expectNoViolations(page, 'event detail')
 
     await page.goto('/bookings')
+    await page.getByRole('heading', { name: 'My bookings' }).waitFor()
     await page.waitForTimeout(500)
-    await expectNoSeriousViolations(page, 'my bookings')
+    await expectNoViolations(page, 'my bookings')
 
     await page.goto('/')
     await page.getByRole('button', { name: 'Log out' }).click()
@@ -74,8 +70,9 @@ test('a11y: dashboard, detail, bookings and admin have no serious violations', a
     await page.getByRole('button', { name: 'Log in' }).click()
     await page.getByTestId('event-grid').waitFor()
     await page.goto('/admin')
-    await page.waitForTimeout(500)
-    await expectNoSeriousViolations(page, 'admin')
+    await page.getByRole('heading', { name: 'Admin' }).waitFor()
+    await page.waitForTimeout(700)
+    await expectNoViolations(page, 'admin')
   } finally {
     await ctx.cleanup()
   }

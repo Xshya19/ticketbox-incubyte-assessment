@@ -169,8 +169,10 @@ input, textarea, select {
 /* Sold-out stamp settle: scale .96 + rotate(-10deg) → rest rotate(-4deg)
    over 250ms smooth-out. Applied once when seats hit zero while open. */
 @keyframes stamp-in {
-  from { opacity: 0; transform: scale(0.96) rotate(-10deg); filter: blur(2px); }
-  to { opacity: 1; transform: scale(1) rotate(-4deg); filter: blur(0); }
+  /* Relative rotate composes with the resting -4deg rotate property, so
+     the stamp is correct at rest even when motion is reduced. */
+  from { opacity: 0; transform: scale(0.96) rotate(-6deg); filter: blur(2px); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0); }
 }
 .stamp-in {
   animation: stamp-in 250ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -182,5 +184,16 @@ input, textarea, select {
   .digit-subtle,
   .stamp-in {
     animation: none !important;
+  }
+}
+
+/* Hero photo plate: background only exists at lg+, where the plate is
+   shown — smaller viewports never download it. */
+@media (min-width: 1024px) {
+  .hero-plate {
+    background-image: url('/theater.webp');
+    background-size: cover;
+    background-position: 64% 48%;
+    filter: grayscale(0.35) sepia(0.25);
   }
 }

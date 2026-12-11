@@ -55,18 +55,29 @@ function expireSession() {
 }
 
 // Concurrent 401s share a refresh only when they belong to the same session.
-const inFlightRefreshes = new Map<string, Promise<void>>()
+const inFlightRefreshes = new Map<string, Promise<string>>()
 
-function refreshAccessToken(refresh: string): Promise<void> {
+/** Refresh tokens rotate server-side: resolves to the refresh token that
+ * is current after the call (the replacement when one was issued). */
+function refreshAccessToken(refresh: string): Promise<string> {
   const inFlight = inFlightRefreshes.get(refresh)
   if (inFlight) return inFlight
 
   const pending = apiClient
-    .post<{ access: string }>(REFRESH_PATH, { refresh })
+    .post<{ access: string; refresh?: string }>(REFRESH_PATH, { refresh })
     .then(({ data }) => {
-      if (isCurrentSession(refresh)) {
-        localStorage.setItem(ACCESS_TOKEN_KEY, data.access)
+      if (!isCurrentSession(refresh)) {
+        // Session changed mid-flight: report the presented token so the
+        // caller's session check fails and nothing retries under the
+        // new account.
+        return refresh
       }
+      localStorage.setItem(ACCESS_TOKEN_KEY, data.access)
+      if (data.refresh) {
+        localStorage.setItem(REFRESH_TOKEN_KEY, data.refresh)
+        return data.refresh
+      }
+      return refresh
     })
     .finally(() => {
       inFlightRefreshes.delete(refresh)
@@ -89,17 +100,18 @@ apiClient.interceptors.response.use(
       throw error
     }
 
+    let currentRefresh: string
     try {
       if (!refresh) throw new Error('No refresh token')
-      await refreshAccessToken(refresh)
+      currentRefresh = await refreshAccessToken(refresh)
     } catch (refreshError) {
       if (isCurrentSession(refresh)) expireSession()
       throw refreshError
     }
 
-    if (!isCurrentSession(refresh)) throw error
+    if (!isCurrentSession(currentRefresh)) throw error
 
-    original._retryForSession = () => isCurrentSession(refresh)
+    original._retryForSession = () => isCurrentSession(currentRefresh)
     return apiClient(original)
   },
 )

@@ -295,7 +295,7 @@ export default function AdminPage() {
         }}
         onCancel={() => setDeleting(null)}
       >
-        <p>
+        <p className="[overflow-wrap:anywhere]">
           Are you sure you want to delete this event, {deleting?.name}? This
           cannot be undone.
         </p>
