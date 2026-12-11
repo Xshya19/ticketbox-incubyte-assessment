@@ -106,14 +106,14 @@ test('polish: dashboard, detail, My Bookings and Admin show a skeleton while loa
     const email = `e2e-${runId().toLowerCase()}@ticketbox.test`
 
     // Dashboard: delay the events fetch, register, skeleton then grid.
-    await delayApi(page, 'http://localhost:8000/api/events*')
+    await delayApi(page, `${API_URL}/events*`)
     await page.goto('/register')
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Full name').fill('E2E Test User')
     await page.getByLabel('Password', { exact: true }).fill('Str0ng!Pass-2026')
     await page.getByLabel('Confirm password').fill('Str0ng!Pass-2026')
     await page.getByRole('button', { name: 'Create account' }).click()
-    const skeleton = page.getByTestId('event-grid-skeleton')
+    const skeleton = page.getByRole('status', { name: 'Loading events' })
     await expect(skeleton).toBeVisible()
     await expect(skeleton).toHaveAttribute('role', 'status')
     await expect(skeleton).toHaveAttribute('aria-live', 'polite')
@@ -128,18 +128,18 @@ test('polish: dashboard, detail, My Bookings and Admin show a skeleton while loa
     await page.unrouteAll({ behavior: 'wait' })
 
     // Detail: delay the single-event fetch.
-    await delayApi(page, 'http://localhost:8000/api/events/*')
+    await delayApi(page, `${API_URL}/events/*`)
     await page.goto(`/events/${event.id}`)
-    await expect(page.getByTestId('event-grid-skeleton')).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Loading event' })).toBeVisible()
     await expect(
       page.getByRole('heading', { name: event.name, exact: true }),
     ).toBeVisible()
     await page.unrouteAll({ behavior: 'wait' })
 
     // My Bookings: delay the bookings fetch.
-    await delayApi(page, 'http://localhost:8000/api/bookings/me*')
+    await delayApi(page, `${API_URL}/bookings/me*`)
     await page.goto('/bookings')
-    await expect(page.getByTestId('event-grid-skeleton')).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Loading bookings' })).toBeVisible()
     await expect(page.getByText('You have no bookings yet.')).toBeVisible()
     await page.unrouteAll({ behavior: 'wait' })
 
@@ -147,7 +147,7 @@ test('polish: dashboard, detail, My Bookings and Admin show a skeleton while loa
     await page.goto('/login')
     await page.getByLabel('Email').fill(ADMIN_EMAIL)
     await page.getByLabel('Password').fill(ADMIN_PASSWORD)
-    await delayApi(page, 'http://localhost:8000/api/events*')
+    await delayApi(page, `${API_URL}/events*`)
     await page.getByRole('button', { name: 'Log in' }).click()
     // Wait for the admin login to complete (dashboard loads, delayed
     // 2 s by the route above) BEFORE navigating to /admin: going there
@@ -155,7 +155,7 @@ test('polish: dashboard, detail, My Bookings and Admin show a skeleton while loa
     // the regular test user and redirect back to the dashboard.
     await expect(page.getByTestId('event-grid')).toBeVisible()
     await page.goto('/admin')
-    await expect(page.getByTestId('event-grid-skeleton')).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Loading events' })).toBeVisible()
     // The content assertion gets a generous timeout: the fetch is
     // artificially delayed 2 s and the suite runs tests in parallel.
     await expect(
@@ -224,7 +224,7 @@ test('polish: dashboard API failure shows an error with a working Retry', async 
     await registerViaUI(page, `e2e-${runId().toLowerCase()}@ticketbox.test`)
     ctx.setUserToken(await storedAccessToken(page))
     let fail = true
-    await page.route('http://localhost:8000/api/events*', async (route) => {
+    await page.route(`${API_URL}/events*`, async (route) => {
       if (fail) await route.abort()
       else await route.continue()
     })
@@ -247,7 +247,7 @@ test('polish: My Bookings API failure shows an error with a working Retry', asyn
     await registerViaUI(page, `e2e-${runId().toLowerCase()}@ticketbox.test`)
     ctx.setUserToken(await storedAccessToken(page))
     let fail = true
-    await page.route('http://localhost:8000/api/bookings/me*', async (route) => {
+    await page.route(`${API_URL}/bookings/me*`, async (route) => {
       if (fail) await route.abort()
       else await route.continue()
     })

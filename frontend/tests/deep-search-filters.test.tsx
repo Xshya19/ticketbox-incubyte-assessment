@@ -83,9 +83,11 @@ describe('SearchFilters (deep)', () => {
     await user.type(screen.getByLabelText(/min price/i), '2000')
     await user.type(screen.getByLabelText(/max price/i), '500')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
+    // Summary alert + per-field copies of the same message.
     expect(
-      await screen.findByText(/min price must be less than or equal to max price/i),
-    ).toBeInTheDocument()
+      (await screen.findAllByText(/min price must be less than or equal to max price/i))
+        .length,
+    ).toBeGreaterThan(0)
     expect(onSearch).not.toHaveBeenCalled()
   })
 
@@ -120,8 +122,9 @@ describe('SearchFilters (deep)', () => {
     await user.type(screen.getByLabelText(/to date/i), '2026-12-01')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
     expect(
-      await screen.findByText(/date from must be on or before date to/i),
-    ).toBeInTheDocument()
+      (await screen.findAllByText(/date from must be on or before date to/i))
+        .length,
+    ).toBeGreaterThan(0)
     expect(onSearch).not.toHaveBeenCalled()
     await user.clear(screen.getByLabelText(/to date/i))
     await user.type(screen.getByLabelText(/to date/i), '2026-12-31')
@@ -169,8 +172,9 @@ describe('SearchFilters (deep)', () => {
     await user.type(screen.getByLabelText(/to date/i), '2026-12-01')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
     expect(
-      await screen.findByText(/date from must be on or before date to/i),
-    ).toBeInTheDocument()
+      (await screen.findAllByText(/date from must be on or before date to/i))
+        .length,
+    ).toBeGreaterThan(0)
     await user.click(screen.getByRole('button', { name: /clear filters/i }))
     expect(
       screen.queryByText(/date from must be on or before date to/i),

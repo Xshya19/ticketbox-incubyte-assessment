@@ -34,6 +34,21 @@ describe('AddSeatsControl final fix wave', () => {
     expect(mockMutate).toHaveBeenCalledTimes(1)
   })
 
+  it('pairs its validation error with the input for assistive technology', async () => {
+    const user = userEvent.setup()
+    pending = false
+    renderControl()
+    await user.click(screen.getByRole('button', { name: /add seats/i }))
+    const input = screen.getByLabelText(/seats to add/i)
+    expect(await screen.findByText(/whole number of 1 or more/i)).toBeInTheDocument()
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    const describedBy = input.getAttribute('aria-describedby') ?? ''
+    expect(describedBy).not.toBe('')
+    expect(document.getElementById(describedBy)).toHaveTextContent(
+      /whole number of 1 or more/i,
+    )
+  })
+
   it('does not submit while a request is pending', async () => {
     const user = userEvent.setup()
     // The mutation is already in flight (isPending true); Enter

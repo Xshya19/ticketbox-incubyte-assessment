@@ -1,29 +1,30 @@
 /** Shared display formatting. Datetimes are stored UTC (backend ISO
  * 8601 Z) but displayed in the viewer's local time (plan §2.5), so
  * these use local getters — UTC getters showed a 19:00 IST event as
- * 13:30 everywhere except the (correctly local) edit form. */
+ * 13:30 everywhere except the (correctly local) edit form. Weekday and
+ * month names come from Intl instead of hand-rolled tables, and every
+ * formatter guards against invalid input instead of rendering
+ * "undefined, NaN:NaN". */
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-]
+/** NZ-style taxonomy: each category carries a colour block plus its
+ * written label, reused identically on every surface. */
+export const CATEGORY_BLOCK: Record<string, string> = {
+  concert: 'bg-primary',
+  conference: 'bg-teal',
+  sports: 'bg-ink',
+  theatre: 'bg-amber',
+  other: 'bg-control-edge',
+}
+
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en-IN', { weekday: 'short' })
+const MONTH_FORMAT = new Intl.DateTimeFormat('en-IN', { month: 'short' })
 
 /** Format API decimal strings using exact paise arithmetic for whole-ticket quantities. */
 export function formatINR(value: string | number, quantity = 1): string {
   const decimal = typeof value === 'string' && /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(value)
   if (!decimal || !Number.isSafeInteger(quantity)) {
     const amount = Number(value) * quantity
+    if (!Number.isFinite(amount)) return '₹0'
     return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
   }
 
@@ -37,17 +38,33 @@ export function formatINR(value: string | number, quantity = 1): string {
 
 export function formatEventDate(dateTime: string): string {
   const d = new Date(dateTime)
+  if (Number.isNaN(d.getTime())) return 'Date to be announced'
   const hour24 = d.getHours()
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12
   const ampm = hour24 < 12 ? 'AM' : 'PM'
   const minutes = String(d.getMinutes()).padStart(2, '0')
-  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} at ${hour12}:${minutes} ${ampm}`
+  return `${WEEKDAY_FORMAT.format(d)}, ${d.getDate()} ${MONTH_FORMAT.format(d)} at ${hour12}:${minutes} ${ampm}`
+}
+
+const TIME_FORMAT = new Intl.DateTimeFormat('en-IN', {
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+})
+
+/** Time only (e.g. "3:34 pm"), for listings whose date index already
+ * shows the day and month. */
+export function formatEventTime(dateTime: string): string {
+  const d = new Date(dateTime)
+  return Number.isNaN(d.getTime()) ? '' : TIME_FORMAT.format(d)
 }
 
 export function eventDay(dateTime: string): string {
-  return String(new Date(dateTime).getDate())
+  const d = new Date(dateTime)
+  return Number.isNaN(d.getTime()) ? '–' : String(d.getDate())
 }
 
 export function eventMonth(dateTime: string): string {
-  return MONTHS[new Date(dateTime).getMonth()].toUpperCase()
+  const d = new Date(dateTime)
+  return Number.isNaN(d.getTime()) ? '' : MONTH_FORMAT.format(d)
 }

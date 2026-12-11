@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useEvents } from '../hooks/useEvents'
 import { useSearch } from '../hooks/useSearch'
 import { hasActiveFilters } from '../api/events'
@@ -10,6 +11,7 @@ import Skeleton from '../components/Skeleton'
 const PAGE_SIZE = 10
 
 export default function DashboardPage() {
+  const results = useRef<HTMLElement>(null)
   const { appliedFilters, page, filterKey, applyFilters, clearFilters, setPage } =
     useSearch()
   const { data, isLoading, isError, refetch } = useEvents(appliedFilters, page)
@@ -29,48 +31,74 @@ export default function DashboardPage() {
 
   const handleSearch = (filters: Parameters<typeof applyFilters>[0]) => {
     applyFilters(filters)
+    results.current?.focus({ preventScroll: true })
   }
+  // Month groups in first-appearance order (the API returns upcoming
+  // events chronologically; grouping must never reorder them).
+  const monthGroups = (() => {
+    if (!data) return []
+    const groups: Array<{ key: string; label: string; events: typeof data.results }> = []
+    for (const event of data.results) {
+      const date = new Date(event.date_time)
+      const key = Number.isNaN(date.getTime())
+        ? 'unknown'
+        : `${date.getFullYear()}-${date.getMonth()}`
+      const label = Number.isNaN(date.getTime())
+        ? 'Date to be announced'
+        : new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(date)
+      const existing = groups.find((g) => g.key === key)
+      if (existing) existing.events.push(event)
+      else groups.push({ key, label, events: [event] })
+    }
+    return groups
+  })()
+
   const handleClear = () => {
     clearFilters()
   }
+  // "Clear all"/empty-state actions unmount the button that had focus;
+  // move focus to the results region instead of stranding it on <body>.
+  const handleClearWithFocus = () => {
+    clearFilters()
+    results.current?.focus({ preventScroll: true })
+  }
 
   return (
-    <main className="mx-auto max-w-[1200px] bg-paper px-6 py-8 font-sans text-ink">
+    <main className="mx-auto max-w-[1200px] bg-paper px-4 py-5 font-sans text-ink sm:px-6 sm:py-8">
       <section
         role="region"
         aria-label="Event discovery"
-        className="relative isolate overflow-hidden rounded-2xl bg-ink"
+        className="grid border-b-4 border-ink sm:grid-cols-[minmax(0,1fr)_340px]"
       >
-        <img
-          src="/theater.webp"
-          alt=""
-          aria-hidden="true"
-          fetchPriority="high"
-          width={1440}
-          height={720}
-          className="absolute inset-0 z-0 h-full w-full object-cover object-[64%_48%]"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 z-10 bg-gradient-to-r from-ink/95 via-ink/75 to-ink/15"
-        />
-        <div className="relative z-20 flex min-h-[310px] max-w-2xl flex-col items-start justify-center px-6 py-10 sm:min-h-[350px] sm:px-10 md:px-12">
-          <h1 className="max-w-xl font-display text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
+        <div className="flex flex-col items-start justify-center py-8 pr-0 sm:py-10 sm:pr-10">
+          <h1 className="max-w-xl text-balance font-display text-4xl font-extrabold leading-[1.02] tracking-[-0.035em] text-ink sm:text-6xl">
             Find your next great night out.
           </h1>
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-white/85 sm:text-lg">
-            Browse concerts, theatre and sports near you.
+          <p className="mt-4 max-w-lg text-base leading-relaxed text-ink/70 sm:text-lg">
+            Browse concerts, theatre and sports events.
           </p>
           <a
             href="#event-search"
-            className="mt-7 inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="mt-6 inline-flex min-h-11 items-center justify-center bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.96]"
           >
-            Browse events
+            Find events
           </a>
+        </div>
+        <div className="relative hidden min-h-[220px] overflow-hidden sm:block">
+          <img
+            src="/theater.webp"
+            alt=""
+            aria-hidden="true"
+            fetchPriority="high"
+            width={1440}
+            height={720}
+            className="absolute inset-0 h-full w-full object-cover object-[64%_48%] [filter:grayscale(0.35)_sepia(0.25)]"
+          />
+          <div aria-hidden="true" className="absolute inset-0 bg-ink/20" />
         </div>
       </section>
 
-      <div id="event-search" className="mt-6 scroll-mt-4">
+      <div id="event-search" className="mt-4 scroll-mt-4 sm:mt-6">
         <SearchFilters
           key={filterKey}
           initialFilters={appliedFilters}
@@ -79,12 +107,12 @@ export default function DashboardPage() {
         />
       </div>
 
-      <div className="mt-6">
+      <section ref={results} tabIndex={-1} aria-label="Event results" className="mt-6">
         {isLoading ? (
-          <Skeleton />
+          <Skeleton variant="rows" count={6} label="Loading events" />
         ) : isError ? (
-          <div className="flex flex-col items-start gap-3 rounded-xl border border-line bg-card px-6 py-10">
-            <p className="font-display text-xl font-bold">
+          <div className="flex flex-col items-start gap-3 border border-line bg-card px-6 py-10">
+            <p role="alert" className="font-display text-xl font-bold">
               Couldn&apos;t load events.
             </p>
             <p className="text-sm text-muted">
@@ -93,7 +121,7 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               Retry
             </button>
@@ -116,7 +144,7 @@ export default function DashboardPage() {
               title="No events match your search"
               message="No events match your search. Try widening the dates or clearing the price filter."
               actionLabel="Clear filters"
-              onAction={handleClear}
+              onAction={handleClearWithFocus}
             />
           ) : (
             <EmptyState
@@ -128,10 +156,10 @@ export default function DashboardPage() {
           <>
             <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h2 className="font-display text-2xl font-bold tracking-tight">
+                <h2 className="font-display text-3xl font-extrabold tracking-[-0.02em]">
                   {searching ? 'Events that match' : 'Upcoming events'}
                 </h2>
-                <p className="mt-1 text-sm text-muted" aria-live="polite">
+                <p className="mt-1 text-sm text-muted tabular-nums" aria-live="polite">
                   {data.count} {data.count === 1 ? 'event' : 'events'}
                 </p>
               </div>
@@ -141,15 +169,15 @@ export default function DashboardPage() {
                   {activeFilterLabels.map((label) => (
                     <span
                       key={label}
-                      className="rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-muted"
+                      className="border border-control-edge bg-card px-3 py-1 text-xs font-medium text-muted"
                     >
                       {label}
                     </span>
                   ))}
                   <button
                     type="button"
-                    onClick={handleClear}
-                    className="min-h-11 rounded-lg px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    onClick={handleClearWithFocus}
+                    className="min-h-11 px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
                     Clear all
                   </button>
@@ -158,10 +186,26 @@ export default function DashboardPage() {
             </div>
             <div
               data-testid="event-grid"
-              className="grid grid-cols-1 gap-6 md:grid-cols-2 wide:grid-cols-3"
+              key={`${filterKey}-${page}`}
+              className="reveal-in"
             >
-              {data.results.map((event) => (
-                <EventCard key={event.id} event={event} />
+              {monthGroups.map((group) => (
+                <section key={group.key} aria-label={group.label} className="mt-8 first:mt-0">
+                  <div className="flex items-baseline justify-between gap-4 border-t-2 border-ink pt-3">
+                    <h3 className="font-display text-lg font-bold tracking-[-0.01em]">
+                      {group.label}
+                    </h3>
+                    <span className="text-xs font-semibold text-muted tabular-nums">
+                      {group.events.length}{' '}
+                      {group.events.length === 1 ? 'event' : 'events'}
+                    </span>
+                  </div>
+                  <div>
+                    {group.events.map((event) => (
+                      <EventCard key={event.id} event={event} />
+                    ))}
+                  </div>
+                </section>
               ))}
             </div>
             <div className="mt-6 flex justify-center">
@@ -173,7 +217,7 @@ export default function DashboardPage() {
             </div>
           </>
         )}
-      </div>
+      </section>
     </main>
   )
 }

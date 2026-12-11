@@ -41,6 +41,42 @@ describe('AuthProvider boot', () => {
     expect(localStorage.getItem(USER_KEY)).toBeNull()
   })
 
+  it('boots unauthenticated when the stored user has the wrong shape', async () => {
+    // Valid JSON, wrong shape: `{}` must not pass as a logged-in user.
+    localStorage.setItem(USER_KEY, JSON.stringify({}))
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'refresh-1')
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    expect(await screen.findByText('Logged out')).toBeInTheDocument()
+    expect(localStorage.getItem(USER_KEY)).toBeNull()
+    expect(mockedRefreshAuth).not.toHaveBeenCalled()
+  })
+
+  it('boots authenticated when the stored user id is numeric (backend AutoField)', async () => {
+    localStorage.setItem(
+      USER_KEY,
+      JSON.stringify({
+        id: 7,
+        email: 'a@example.com',
+        full_name: 'A User',
+        role: 'user',
+      }),
+    )
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'refresh-1')
+    mockedRefreshAuth.mockResolvedValue({ access: 'new-access' })
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    expect(
+      await screen.findByText('Logged in as a@example.com'),
+    ).toBeInTheDocument()
+  })
+
   it('boots authenticated when the stored user value is valid', async () => {
     localStorage.setItem(
       USER_KEY,

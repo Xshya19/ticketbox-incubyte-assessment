@@ -81,7 +81,8 @@ describe('DashboardPage (deep)', () => {
   it('shows the singular result count for exactly one event', async () => {
     mockedListEvents.mockResolvedValue(pagedResults([makeEvent()], 1))
     renderWithProviders(<DashboardPage />)
-    expect(await screen.findByText('1 event')).toBeInTheDocument()
+    // Header count plus the month-divider count both read "1 event".
+    expect((await screen.findAllByText('1 event')).length).toBeGreaterThan(0)
   })
 
   it('Previous is disabled on page 1 and Next is disabled on the last page', async () => {
@@ -181,7 +182,8 @@ describe('DashboardPage (deep)', () => {
     ).toBeInTheDocument()
     await user.type(screen.getByLabelText(/search events/i), 'rock')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
-    expect(await screen.findByText('1 event')).toBeInTheDocument()
+    // Header count plus the month-divider count both read "1 event".
+    expect((await screen.findAllByText('1 event')).length).toBeGreaterThan(0)
     expect(
       screen.queryByRole('button', { name: /next page/i }),
     ).not.toBeInTheDocument()

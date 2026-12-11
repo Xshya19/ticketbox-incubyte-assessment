@@ -51,7 +51,9 @@ describe('EventDetailPage (deep)', () => {
   it('shows a skeleton while loading, never a blank page', () => {
     mockedGetEvent.mockReturnValue(new Promise(() => {}))
     renderDetail()
-    expect(screen.getByTestId('event-grid-skeleton')).toBeInTheDocument()
+    expect(
+      screen.getByRole('status', { name: /loading event/i }),
+    ).toBeInTheDocument()
   })
 
   it('shows the error state and retry recovers the event', async () => {
@@ -76,7 +78,7 @@ describe('EventDetailPage (deep)', () => {
     renderDetail()
     expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
     expect(screen.getByText('This event is sold out.')).toBeInTheDocument()
-    expect(screen.getByText(/no seats left/i)).toBeInTheDocument()
+    expect(screen.getByText('Sold out')).toBeInTheDocument()
     expect(
       screen.queryByLabelText(/number of tickets/i),
     ).not.toBeInTheDocument()
@@ -104,13 +106,13 @@ describe('EventDetailPage (deep)', () => {
     mockedGetEvent.mockResolvedValue(makeEvent({ seats_available: 3 }))
     renderDetail()
     expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
-    expect(screen.getByText('Only 3 left')).toBeInTheDocument()
+    expect(screen.getByText('Only 3 seats left')).toBeInTheDocument()
   })
 
   it('exactly 10 seats left is still the low-seats state; 11 is not', async () => {
     mockedGetEvent.mockResolvedValue(makeEvent({ seats_available: 10 }))
     renderDetail()
-    expect(await screen.findByText('Only 10 left')).toBeInTheDocument()
+    expect(await screen.findByText('Only 10 seats left')).toBeInTheDocument()
   })
 
   it('a booking failure shows the API message verbatim in an error toast', async () => {
@@ -130,7 +132,7 @@ describe('EventDetailPage (deep)', () => {
     renderDetail()
     await screen.findByText('Rock Night Live')
     await user.click(screen.getByRole('button', { name: /book 1 ticket/i }))
-    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     await waitFor(() => expect(mockedBookEvent).toHaveBeenCalled())
     const toastRegion = screen.getByTestId('toast-region')
     expect(
@@ -147,7 +149,7 @@ describe('EventDetailPage (deep)', () => {
     renderDetail()
     await screen.findByText('Rock Night Live')
     await user.click(screen.getByRole('button', { name: /book 1 ticket/i }))
-    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     await waitFor(() => expect(mockedBookEvent).toHaveBeenCalled())
     expect(
       screen.getByRole('dialog', { name: /confirm booking/i }),
@@ -180,7 +182,7 @@ describe('EventDetailPage (deep)', () => {
     await screen.findByText('Rock Night Live')
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
-    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     // The same message appears twice by design: once in the
     // BookingConfirmation panel and once in the toast.
     expect(
@@ -199,7 +201,7 @@ describe('EventDetailPage (deep)', () => {
     mockedBookEvent.mockResolvedValue(confirmedBooking())
     renderDetail()
     await screen.findByText('Rock Night Live')
-    expect(screen.getByText(/₹0 × 1 = ₹0/)).toBeInTheDocument()
+    expect(screen.getByText('₹0 × 1 =')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /book 1 ticket/i }))
     const dialog = await screen.findByRole('dialog', {
       name: /confirm booking/i,

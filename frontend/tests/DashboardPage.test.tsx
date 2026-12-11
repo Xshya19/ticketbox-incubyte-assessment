@@ -129,7 +129,7 @@ describe('DashboardPage', () => {
     expect(
       await screen.findByRole('heading', { name: /find your next great night/i }),
     ).toBeInTheDocument()
-    const browse = screen.getByRole('link', { name: /browse events/i })
+    const browse = screen.getByRole('link', { name: /find events/i })
     expect(browse).toHaveAttribute('href', '#event-search')
     expect(screen.getByRole('region', { name: /event discovery/i })).toBeInTheDocument()
   })
@@ -150,7 +150,9 @@ describe('DashboardPage', () => {
   it('shows skeletons while loading', () => {
     mockedListEvents.mockReturnValue(new Promise(() => {}))
     renderWithProviders(<DashboardPage />)
-    expect(screen.getByTestId('event-grid-skeleton')).toBeInTheDocument()
+    expect(
+      screen.getByRole('status', { name: /loading events/i }),
+    ).toBeInTheDocument()
   })
 
   it('shows an empty state when there are no events', async () => {
@@ -188,24 +190,36 @@ describe('DashboardPage', () => {
     expect(mockedListEvents).toHaveBeenCalledTimes(2)
   })
 
-  it('switches the grid to three columns at the 1100px breakpoint', async () => {
-    mockedListEvents.mockResolvedValue(pagedResults([makeEvent()], 1))
+  it('groups the listings under month headings in API order', async () => {
+    mockedListEvents.mockResolvedValue(
+      pagedResults(
+        [
+          makeEvent({ date_time: '2026-12-20T13:30:00Z' }),
+          makeEvent({
+            id: 'evt-jan',
+            name: 'January Jazz',
+            date_time: '2027-01-15T13:30:00Z',
+          }),
+        ],
+        2,
+      ),
+    )
     renderWithProviders(<DashboardPage />)
-    await screen.findByText('Rock Night Live')
-    const grid = screen.getByTestId('event-grid')
-    expect(grid.className).toContain('wide:grid-cols-3')
-    expect(grid.className).not.toContain('xl:grid-cols-3')
+    expect(
+      await screen.findByRole('heading', { name: /december 2026/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /january 2027/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('January Jazz')).toBeInTheDocument()
   })
 
-  it('skeleton grid switches to three columns at the 1100px breakpoint', () => {
+  it('shows six pulsing skeleton rows shaped like listings while loading', () => {
     mockedListEvents.mockReturnValue(new Promise(() => {}))
     renderWithProviders(<DashboardPage />)
-    const skeleton = screen.getByTestId('event-grid-skeleton')
-    expect(skeleton).toHaveAttribute('role', 'status')
+    const skeleton = screen.getByRole('status', { name: /loading events/i })
     expect(skeleton).toHaveAttribute('aria-live', 'polite')
     expect(skeleton.querySelectorAll('[aria-hidden="true"]')).toHaveLength(6)
     expect(skeleton.firstElementChild).toHaveClass('motion-safe:animate-pulse')
-    expect(skeleton.className).toContain('wide:grid-cols-3')
-    expect(skeleton.className).not.toContain('xl:grid-cols-3')
   })
 })

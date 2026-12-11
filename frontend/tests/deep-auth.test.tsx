@@ -77,6 +77,10 @@ describe('LoginPage (deep)', () => {
       await screen.findByText('Enter a valid email address.'),
     ).toBeInTheDocument()
     expect(screen.getByText('Validation failed.')).toBeInTheDocument()
+    const email = screen.getByLabelText(/email/i)
+    expect(email).toHaveAttribute('aria-invalid', 'true')
+    expect(email).toHaveAttribute('aria-describedby', 'login-email-error')
+    expect(email).toHaveFocus()
   })
 
   it('a network failure shows the network error message, not a blank alert', async () => {
@@ -162,6 +166,10 @@ describe('RegisterPage (deep)', () => {
     expect(
       await screen.findByText('A user with this email already exists.'),
     ).toBeInTheDocument()
+    const email = screen.getByLabelText(/email/i)
+    expect(email).toHaveAttribute('aria-invalid', 'true')
+    expect(email).toHaveAttribute('aria-describedby', 'register-email-error')
+    expect(email).toHaveFocus()
   })
 
   it('shows the password-policy field error from the API', async () => {
@@ -220,6 +228,41 @@ describe('RegisterPage (deep)', () => {
       await screen.findByText(/passwords do not match/i),
     ).toBeInTheDocument()
     expect(mockedRegister).not.toHaveBeenCalled()
+    const confirmation = screen.getByLabelText(/confirm password/i)
+    expect(confirmation).toHaveAttribute('aria-invalid', 'true')
+    expect(confirmation).toHaveAttribute(
+      'aria-describedby',
+      'register-password2-error',
+    )
+    expect(confirmation).toHaveFocus()
+  })
+
+  it('prevents duplicate registration requests while the first request is pending', async () => {
+    const user = userEvent.setup()
+    let resolveRegister!: (v: unknown) => void
+    mockedRegister.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveRegister = resolve
+        }),
+    )
+    renderRegister()
+    await user.type(screen.getByLabelText(/email/i), 'a@example.com')
+    await user.type(screen.getByLabelText(/full name/i), 'A User')
+    await user.type(screen.getByLabelText(/^password$/i), 'Secret123')
+    await user.type(screen.getByLabelText(/confirm password/i), 'Secret123')
+    const button = screen.getByRole('button', { name: /create account/i })
+    await user.click(button)
+    expect(button).toBeDisabled()
+    expect(button).toHaveTextContent('Creating account…')
+    await user.click(button)
+    expect(mockedRegister).toHaveBeenCalledTimes(1)
+    resolveRegister({
+      access: 'a',
+      refresh: 'r',
+      user: { id: 'u1', email: 'a@example.com', full_name: 'A', role: 'user' },
+    })
+    expect(await screen.findByText('Dashboard home')).toBeInTheDocument()
   })
 
   it('stores tokens and auto-logs-in on success', async () => {

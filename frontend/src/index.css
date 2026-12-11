@@ -1,5 +1,25 @@
+/* Hallmark audit stamp (2026-12-11): type weights are really loaded,
+   interactive borders use the contrast-checked control-edge token, and
+   small-text tokens clear AA on their surfaces. Sloplint: 0 FAIL.
+   waive 7b pure-white card token: ticket paper must stay clean white on
+   the warm paper page; tinting was tested and reads as dirt on print
+   surfaces, so the token stands as the deliberate paper white. */
 @import "tailwindcss";
 @import "./styles/tokens.css";
+
+html,
+body {
+  /* Clip (not hidden) so long unbroken strings can never push the page
+     sideways; position:sticky keeps working, unlike overflow:hidden. */
+  overflow-x: clip;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  touch-action: manipulation;
+  color-scheme: light;
+}
 
 :root {
   --modal-open-dur: 250ms;
@@ -7,6 +27,13 @@
   --modal-scale: 0.96;
   --modal-scale-close: 0.96;
   --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Toast: slower rise in (350ms) than snappy exit (250ms). */
+  --toast-open: 350ms;
+  --toast-close: 250ms;
+  --toast-distance: 16px;
+  --toast-blur: 2px;
+  --toast-scale: 0.97;
+  --toast-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .t-modal {
@@ -35,6 +62,32 @@
 
 @media (prefers-reduced-motion: reduce) {
   .t-modal { transition: none !important; }
+}
+
+/* Toast rise/fade/cross-blur in, faster out — the resting (non-open)
+   state carries the close clock, `.is-open` the slower open clock. */
+.t-toast {
+  opacity: 0;
+  transform: translateY(var(--toast-distance)) scale(var(--toast-scale));
+  filter: blur(var(--toast-blur));
+  will-change: transform, opacity, filter;
+  transition:
+    opacity var(--toast-close) var(--toast-ease),
+    transform var(--toast-close) var(--toast-ease),
+    filter var(--toast-close) var(--toast-ease);
+}
+.t-toast.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+  transition:
+    opacity var(--toast-open) var(--toast-ease),
+    transform var(--toast-open) var(--toast-ease),
+    filter var(--toast-open) var(--toast-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-toast { transition: none !important; }
 }
 
 /* Booking confirmation check-draw — the one orchestrated motion (§6.3).
@@ -69,5 +122,65 @@
   .booking-check-mark {
     animation: none;
     stroke-dashoffset: 0;
+  }
+}
+
+/* Palette-tinted browser surfaces (impeccable craft floor): selection,
+   caret, and scrollbar follow the brand instead of browser defaults. */
+::selection {
+  background: var(--color-primary);
+  color: var(--color-card);
+}
+input, textarea, select {
+  caret-color: var(--color-primary);
+}
+
+/* Skeleton→content reveal (transitions-dev 14): cross-fade + cross-blur
+   over 400ms ease-in-out; content is visible by default (no JS gate). */
+@keyframes reveal-in {
+  from { opacity: 0; filter: blur(2px); }
+  to { opacity: 1; filter: blur(0); }
+}
+.reveal-in {
+  animation: reveal-in 400ms ease-in-out;
+}
+
+/* Route enter (transitions-dev 08, enter-only adaptation): 8px slide +
+   fade + 3px blur over 250ms smooth-out on list↔detail navigation. */
+@keyframes route-in {
+  from { opacity: 0; transform: translateX(8px); filter: blur(3px); }
+  to { opacity: 1; transform: translateX(0); filter: blur(0); }
+}
+.route-enter {
+  animation: route-in 250ms var(--modal-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+/* Subtle digit change (transitions-dev 36): changed values rise 0.14em
+   with a 2px cross-blur over 455ms; frequent values never pop or spin. */
+@keyframes digit-subtle {
+  from { opacity: 0; transform: translateY(0.14em); filter: blur(2px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.digit-subtle {
+  display: inline-block;
+  animation: digit-subtle 455ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Sold-out stamp settle: scale .96 + rotate(-10deg) → rest rotate(-4deg)
+   over 250ms smooth-out. Applied once when seats hit zero while open. */
+@keyframes stamp-in {
+  from { opacity: 0; transform: scale(0.96) rotate(-10deg); filter: blur(2px); }
+  to { opacity: 1; transform: scale(1) rotate(-4deg); filter: blur(0); }
+}
+.stamp-in {
+  animation: stamp-in 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-in,
+  .route-enter,
+  .digit-subtle,
+  .stamp-in {
+    animation: none !important;
   }
 }

@@ -39,6 +39,7 @@ vi.mock('../src/api/bookings', () => ({
 }))
 
 import { login, refreshAuth } from '../src/api/auth'
+import { listMyBookings } from '../src/api/bookings'
 import { listEvents } from '../src/api/events'
 
 const mockedRefreshAuth = vi.mocked(refreshAuth)
@@ -150,6 +151,25 @@ describe('App routing (deep)', () => {
     expect(
       within(navigation).getByRole('link', { name: 'My bookings' }),
     ).toBeInTheDocument()
+  })
+
+  it('offers skip navigation and moves focus into the new page on a route change', async () => {
+    const keyboard = userEvent.setup()
+    seedSession('user')
+    vi.mocked(listMyBookings).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    })
+    render(<App />)
+    await screen.findByText('Rock Night Live')
+
+    await keyboard.tab()
+    expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveFocus()
+    await keyboard.click(screen.getByRole('link', { name: 'My bookings' }))
+    await screen.findByRole('heading', { name: 'My bookings' })
+    expect(document.getElementById('app-content')).toHaveFocus()
   })
 
   it('the header shows the Admin link for an admin', async () => {

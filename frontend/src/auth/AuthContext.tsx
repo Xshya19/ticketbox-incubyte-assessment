@@ -18,6 +18,23 @@ import {
   USER_KEY,
 } from '../api/client'
 
+/** Runtime shape check for the stored user: valid JSON with the wrong
+ * shape (e.g. `{}`) must not pass as a logged-in session. */
+function isAuthUser(value: unknown): value is AuthUser {
+  if (typeof value !== 'object' || value === null) return false
+  const user = value as Record<string, unknown>
+  return (
+    // The backend id is an integer AutoField; accept numbers as well as
+    // string ids so real sessions are not rejected at boot.
+    ((typeof user.id === 'string' && user.id !== '') ||
+      (typeof user.id === 'number' && Number.isFinite(user.id))) &&
+    typeof user.email === 'string' &&
+    user.email.includes('@') &&
+    typeof user.full_name === 'string' &&
+    (user.role === 'user' || user.role === 'admin')
+  )
+}
+
 function storeSession(access: string, refresh: string, user: AuthUser) {
   localStorage.setItem(ACCESS_TOKEN_KEY, access)
   localStorage.setItem(REFRESH_TOKEN_KEY, refresh)
@@ -41,7 +58,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     let parsedUser: AuthUser
     try {
-      parsedUser = JSON.parse(storedUser) as AuthUser
+      const parsed: unknown = JSON.parse(storedUser)
+      if (!isAuthUser(parsed)) throw new Error('stored user has wrong shape')
+      parsedUser = parsed
     } catch {
       // A corrupt or stale stored user must not prevent the app from
       // booting — drop the broken session and continue unauthenticated.

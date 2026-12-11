@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { authReturnPath } from '../auth/returnPath'
 import { useAuth } from '../hooks/useAuth'
 import { parseApiError } from '../utils/formErrors'
 
 const inputClass =
-  'min-h-11 w-full rounded-lg border border-control-edge bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+  'min-h-11 w-full border border-control-edge bg-card px-3 py-2 text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:text-sm'
 
 export default function RegisterPage() {
   const { register } = useAuth()
@@ -17,15 +17,32 @@ export default function RegisterPage() {
   const [password2, setPassword2] = useState('')
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const isSubmittingRef = useRef(false)
+  const emailRef = useRef<HTMLInputElement>(null)
+  const fullNameRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
+  const password2Ref = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (fieldErrors.email) emailRef.current?.focus()
+    else if (fieldErrors.full_name) fullNameRef.current?.focus()
+    else if (fieldErrors.password) passwordRef.current?.focus()
+    else if (fieldErrors.password2) password2Ref.current?.focus()
+  }, [fieldErrors])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (isSubmittingRef.current) return
     setError('')
     setFieldErrors({})
     if (password !== password2) {
       setError('Passwords do not match.')
+      setFieldErrors({ password2: 'Re-enter the same password.' })
       return
     }
+    isSubmittingRef.current = true
+    setIsSubmitting(true)
     try {
       await register(email, fullName, password, password2)
       navigate(authReturnPath(state), { replace: true })
@@ -33,12 +50,15 @@ export default function RegisterPage() {
       const parsed = parseApiError(err)
       setError(parsed.message)
       setFieldErrors(parsed.fields)
+    } finally {
+      isSubmittingRef.current = false
+      setIsSubmitting(false)
     }
   }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-[1200px] flex-col items-center justify-center bg-paper px-6 py-8 font-sans text-ink">
-      <div className="w-full max-w-md rounded-xl border border-line bg-card p-6">
+      <div className="w-full max-w-md border-2 border-ink bg-card p-6">
         <h1 className="font-display text-3xl font-extrabold tracking-tight">
           TicketBox
         </h1>
@@ -58,15 +78,21 @@ export default function RegisterPage() {
             </label>
             <input
               id="register-email"
+              ref={emailRef}
               type="email"
               autoComplete="email"
+              spellCheck={false}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              aria-invalid={fieldErrors.email ? true : undefined}
+              aria-describedby={fieldErrors.email ? 'register-email-error' : undefined}
               className={inputClass}
             />
             {fieldErrors.email && (
-              <p className="mt-1 text-sm text-danger">{fieldErrors.email}</p>
+              <p id="register-email-error" className="mt-1 text-sm text-danger">
+                {fieldErrors.email}
+              </p>
             )}
           </div>
           <div>
@@ -78,15 +104,20 @@ export default function RegisterPage() {
             </label>
             <input
               id="register-full-name"
+              ref={fullNameRef}
               type="text"
               autoComplete="name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               required
+              aria-invalid={fieldErrors.full_name ? true : undefined}
+              aria-describedby={fieldErrors.full_name ? 'register-full-name-error' : undefined}
               className={inputClass}
             />
             {fieldErrors.full_name && (
-              <p className="mt-1 text-sm text-danger">{fieldErrors.full_name}</p>
+              <p id="register-full-name-error" className="mt-1 text-sm text-danger">
+                {fieldErrors.full_name}
+              </p>
             )}
           </div>
           <div>
@@ -98,15 +129,20 @@ export default function RegisterPage() {
             </label>
             <input
               id="register-password"
+              ref={passwordRef}
               type="password"
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              aria-invalid={fieldErrors.password ? true : undefined}
+              aria-describedby={fieldErrors.password ? 'register-password-error' : undefined}
               className={inputClass}
             />
             {fieldErrors.password && (
-              <p className="mt-1 text-sm text-danger">{fieldErrors.password}</p>
+              <p id="register-password-error" className="mt-1 text-sm text-danger">
+                {fieldErrors.password}
+              </p>
             )}
           </div>
           <div>
@@ -118,27 +154,37 @@ export default function RegisterPage() {
             </label>
             <input
               id="register-password2"
+              ref={password2Ref}
               type="password"
               autoComplete="new-password"
               value={password2}
               onChange={(e) => setPassword2(e.target.value)}
               required
+              aria-invalid={fieldErrors.password2 ? true : undefined}
+              aria-describedby={fieldErrors.password2 ? 'register-password2-error' : undefined}
               className={inputClass}
             />
             {fieldErrors.password2 && (
-              <p className="mt-1 text-sm text-danger">{fieldErrors.password2}</p>
+              <p id="register-password2-error" className="mt-1 text-sm text-danger">
+                {fieldErrors.password2}
+              </p>
             )}
           </div>
           <button
             type="submit"
-            className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            disabled={isSubmitting}
+            className="inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            Create account
+            {isSubmitting ? 'Creating account…' : 'Create account'}
           </button>
         </form>
         <p className="mt-4 text-sm text-muted">
           Already have an account?{' '}
-          <Link to="/login" state={state} className="font-medium text-primary underline">
+          <Link
+            to="/login"
+            state={state}
+            className="-mx-1 inline-flex min-h-11 items-center px-1 font-medium text-primary underline hover:text-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
             Log in
           </Link>
         </p>

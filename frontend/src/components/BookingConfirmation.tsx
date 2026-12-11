@@ -8,7 +8,7 @@ export default function BookingConfirmation({ message }: { message: string }) {
     <div
       data-testid="booking-confirmation"
       role="status"
-      className="mb-6 flex items-center gap-4 rounded-xl border border-line bg-card p-5 text-ink shadow-sm"
+      className="mb-6 flex items-center gap-4 border-2 border-ink bg-card p-5 text-ink"
     >
       <svg
         className="h-13 w-13 shrink-0"
@@ -28,7 +28,10 @@ export default function BookingConfirmation({ message }: { message: string }) {
           d="M14 27l8 8 16-16"
         />
       </svg>
-      <p className="font-display text-lg font-bold">{message}</p>
+      <p className="flex-1 font-display text-lg font-bold">{message}</p>
+      <span className="inline-block -rotate-4 border-2 border-success px-3 py-1 font-display text-sm font-extrabold text-success">
+        Booked
+      </span>
     </div>
   )
 }

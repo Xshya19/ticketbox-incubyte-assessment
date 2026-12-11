@@ -1,5 +1,8 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
+import { API_URL } from './addresses'
+
+export { API_URL } from './addresses'
 
 /**
  * Shared helpers for the TicketBox E2E suite (Phase 6).
@@ -10,7 +13,6 @@ import { expect } from '@playwright/test'
  * Setup goes through the API and the behavior under test through the UI.
  */
 
-export const API_URL = 'http://localhost:8000/api'
 export const ADMIN_EMAIL = 'admin@ticketbox.dev'
 export const ADMIN_PASSWORD = 'Admin@123'
 export const TEST_PASSWORD = 'Str0ng!Pass-2026'
@@ -198,7 +200,7 @@ export async function searchEventCard(page: Page, name: string) {
 /** Open an event's detail page from its dashboard card. */
 export async function openEventDetail(page: Page, name: string) {
   const card = await searchEventCard(page, name)
-  await card.getByRole('button', { name: 'Book tickets' }).click()
+  await card.getByRole('link', { name: 'Book tickets' }).click()
   await expect(
     page.getByRole('heading', { name, exact: true }),
   ).toBeVisible()
@@ -216,18 +218,18 @@ export async function bookTicketsOnDetail(
       name: `Book ${count} ${count === 1 ? 'ticket' : 'tickets'}`,
     })
     .click()
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await page.getByRole('button', { name: 'Book tickets', exact: true }).click()
   await expect(page.getByTestId('booking-confirmation')).toContainText(
-    `Booked ${count} tickets for ${name}`,
+    `Booked ${count} ${count === 1 ? 'ticket' : 'tickets'} for ${name}`,
   )
 }
 
-/** Seats shown on the detail page ("20 seats left" / "Only 3 left"). */
+/** Seats shown on the detail page ("20 seats left" / "Only 3 seats left"). */
 export async function seatsOnDetail(page: Page): Promise<number> {
   // Match the seats <span> itself, not the whole page text: the price
   // ("₹250.00") sits directly before it, so a page-wide regex would
   // swallow the price digits into the seat count.
-  const seats = page.getByText(/^\d+ seats left$|^Only \d+ left$/).first()
+  const seats = page.getByText(/^\d+ seats left$|^Only \d+ seats left$/).first()
   await expect(seats).toBeVisible()
   const text = (await seats.innerText()).trim()
   const match = text.match(/(\d+)/)

@@ -54,10 +54,10 @@ export default function MyBookingsPage() {
 
       <div className="mt-6">
         {isLoading ? (
-          <Skeleton />
+          <Skeleton variant="rows" count={4} label="Loading bookings" />
         ) : isError ? (
-          <div className="flex flex-col items-start gap-3 rounded-xl border border-line bg-card px-6 py-10">
-            <p className="font-display text-xl font-bold">
+          <div className="flex flex-col items-start gap-3 border border-line bg-card px-6 py-10">
+            <p role="alert" className="font-display text-xl font-bold">
               Couldn&apos;t load your bookings.
             </p>
             {error && (
@@ -68,7 +68,7 @@ export default function MyBookingsPage() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               Retry
             </button>
@@ -107,6 +107,7 @@ export default function MyBookingsPage() {
 
       <ConfirmModal
         open={canCancel}
+        destructive
         title="Cancel booking"
         confirmLabel="Cancel booking"
         cancelLabel="Keep booking"

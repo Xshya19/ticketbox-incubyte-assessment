@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/react'
 import EventCard from '../src/components/EventCard'
 import { makeEvent, renderWithProviders } from './test-utils'
@@ -9,15 +9,18 @@ describe('EventCard', () => {
     expect(screen.getByText('Rock Night Live')).toBeInTheDocument()
     expect(screen.getByText('Town Hall, Bhuj')).toBeInTheDocument()
     expect(screen.getByText('20')).toBeInTheDocument()
-    expect(screen.getByText('DEC')).toBeInTheDocument()
+    expect(screen.getByText('Dec')).toBeInTheDocument()
     expect(screen.getByText(/1,500/)).toBeInTheDocument()
     expect(screen.getByText(/42 seats left/)).toBeInTheDocument()
   })
 
-  it('shows an enabled "Book tickets" button when the event is bookable', () => {
-    renderWithProviders(<EventCard event={makeEvent()} />)
-    const button = screen.getByRole('button', { name: /book tickets/i })
-    expect(button).toBeEnabled()
+  it('shows an enabled "Book tickets" link to the event page when bookable', () => {
+    const event = makeEvent()
+    renderWithProviders(<EventCard event={event} />)
+    // A real link, not a button that navigates: cmd-click, open-in-new-tab
+    // and href preview all work.
+    const link = screen.getByRole('link', { name: /book tickets/i })
+    expect(link).toHaveAttribute('href', `/events/${event.id}`)
   })
 
   it('shows a disabled "Sold out" button when no seats remain', () => {
@@ -49,7 +52,7 @@ describe('EventCard', () => {
 
   it('shows an amber "Only N left" state when 10 or fewer seats remain', () => {
     renderWithProviders(<EventCard event={makeEvent({ seats_available: 7 })} />)
-    expect(screen.getByText(/only 7 left/i)).toBeInTheDocument()
+    expect(screen.getByText(/only 7 seats left/i)).toBeInTheDocument()
   })
 
   it('renders the category badge', () => {
@@ -57,10 +60,12 @@ describe('EventCard', () => {
     expect(screen.getByText('concert')).toBeInTheDocument()
   })
 
-  it('calls onBook when the Book button is clicked', () => {
-    const onBook = vi.fn()
-    renderWithProviders(<EventCard event={makeEvent()} onBook={onBook} />)
-    screen.getByRole('button', { name: /book tickets/i }).click()
-    expect(onBook).toHaveBeenCalledWith(makeEvent())
+  it('keeps the CTA a link even after the event crosses its start while open', () => {
+    // Started events render the disabled button, never a live link.
+    renderWithProviders(
+      <EventCard event={makeEvent({ has_started: true, is_bookable: false })} />,
+    )
+    expect(screen.queryByRole('link', { name: /event started/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /event started/i })).toBeDisabled()
   })
 })

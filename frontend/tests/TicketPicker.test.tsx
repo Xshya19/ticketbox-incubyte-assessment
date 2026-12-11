@@ -63,9 +63,11 @@ describe('TicketPicker', () => {
     renderWithProviders(
       <TicketPicker event={makeEvent()} onConfirm={vi.fn()} />,
     )
-    expect(screen.getByText(/₹1,500 × 1 = ₹1,500/)).toBeInTheDocument()
+    expect(screen.getByText('₹1,500 × 1 =')).toBeInTheDocument()
+    expect(screen.getByText('₹1,500')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
-    expect(screen.getByText(/₹1,500 × 2 = ₹3,000/)).toBeInTheDocument()
+    expect(screen.getByText('₹1,500 × 2 =')).toBeInTheDocument()
+    expect(screen.getByText('₹3,000')).toBeInTheDocument()
   })
 
   it('keeps a large live booking total exact', async () => {

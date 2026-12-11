@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { authReturnPath } from '../auth/returnPath'
 import { useAuth } from '../hooks/useAuth'
 import { parseApiError } from '../utils/formErrors'
 
 const inputClass =
-  'min-h-11 w-full rounded-lg border border-control-edge bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+  'min-h-11 w-full border border-control-edge bg-card px-3 py-2 text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:text-sm'
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -16,6 +16,13 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const emailRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (fieldErrors.email) emailRef.current?.focus()
+    else if (fieldErrors.password) passwordRef.current?.focus()
+  }, [fieldErrors])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -37,7 +44,7 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-[1200px] flex-col items-center justify-center bg-paper px-6 py-8 font-sans text-ink">
-      <div className="w-full max-w-md rounded-xl border border-line bg-card p-6">
+      <div className="w-full max-w-md border-2 border-ink bg-card p-6">
         <h1 className="font-display text-3xl font-extrabold tracking-tight">
           TicketBox
         </h1>
@@ -54,15 +61,21 @@ export default function LoginPage() {
             </label>
             <input
               id="login-email"
+              ref={emailRef}
               type="email"
               autoComplete="email"
+              spellCheck={false}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              aria-invalid={fieldErrors.email ? true : undefined}
+              aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
               className={inputClass}
             />
             {fieldErrors.email && (
-              <p className="mt-1 text-sm text-danger">{fieldErrors.email}</p>
+              <p id="login-email-error" className="mt-1 text-sm text-danger">
+                {fieldErrors.email}
+              </p>
             )}
           </div>
           <div>
@@ -74,28 +87,37 @@ export default function LoginPage() {
             </label>
             <input
               id="login-password"
+              ref={passwordRef}
               type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              aria-invalid={fieldErrors.password ? true : undefined}
+              aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
               className={inputClass}
             />
             {fieldErrors.password && (
-              <p className="mt-1 text-sm text-danger">{fieldErrors.password}</p>
+              <p id="login-password-error" className="mt-1 text-sm text-danger">
+                {fieldErrors.password}
+              </p>
             )}
           </div>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             {isSubmitting ? 'Logging in…' : 'Log in'}
           </button>
         </form>
         <p className="mt-4 text-sm text-muted">
           No account yet?{' '}
-          <Link to="/register" state={state} className="font-medium text-primary underline">
+          <Link
+            to="/register"
+            state={state}
+            className="-mx-1 inline-flex min-h-11 items-center px-1 font-medium text-primary underline hover:text-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
             Create an account
           </Link>
         </p>

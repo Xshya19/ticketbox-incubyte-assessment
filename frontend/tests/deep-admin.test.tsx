@@ -74,7 +74,9 @@ describe('AdminPage (deep)', () => {
   it('shows a skeleton while loading', () => {
     mockedListEvents.mockReturnValue(new Promise(() => {}))
     renderAdmin()
-    expect(screen.getByTestId('event-grid-skeleton')).toBeInTheDocument()
+    expect(
+      screen.getByRole('status', { name: /loading events/i }),
+    ).toBeInTheDocument()
   })
 
   it('shows the error state and retry recovers the table', async () => {
@@ -105,8 +107,8 @@ describe('AdminPage (deep)', () => {
     const table = await screen.findByRole('table')
     expect(await within(table).findByText('Rock Night Live')).toBeInTheDocument()
     // 2 events, 1 upcoming, tickets sold = (50-10) + (100-42) = 98
-    expect(screen.getByText('events').closest('p')).toHaveTextContent(
-      '2 events',
+    expect(screen.getByText(/total events?/i).closest('p')).toHaveTextContent(
+      '2 total events',
     )
     expect(screen.getByText('upcoming on this page').closest('p')).toHaveTextContent(
       '1 upcoming on this page',
@@ -308,7 +310,7 @@ describe('AdminEventForm (deep)', () => {
     await user.click(screen.getByRole('button', { name: /create event/i }))
     expect(
       await screen.findByText(
-        /code must be 3–20 characters: uppercase letters, numbers and hyphens/i,
+        /code must be 3 to 20 characters: uppercase letters, numbers and hyphens/i,
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('Event name is required.')).toBeInTheDocument()
@@ -367,7 +369,7 @@ describe('AdminEventForm (deep)', () => {
     await user.type(screen.getByLabelText(/event code/i), 'ab cd')
     expect(
       await screen.findByText(
-        /code must be 3–20 characters: uppercase letters, numbers and hyphens/i,
+        /code must be 3 to 20 characters: uppercase letters, numbers and hyphens/i,
       ),
     ).toBeInTheDocument()
   })

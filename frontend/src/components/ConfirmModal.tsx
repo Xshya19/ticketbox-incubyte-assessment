@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 interface ConfirmModalProps {
   open: boolean
@@ -8,6 +8,11 @@ interface ConfirmModalProps {
   cancelLabel?: string
   /** Disables the confirm button while an action is in flight. */
   confirmDisabled?: boolean
+  /**
+   * Destructive confirmations (delete, cancel booking) focus the safe
+   * action first, so a stray Enter cannot trigger the destructive button.
+   */
+  destructive?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
@@ -29,7 +34,8 @@ function cancelFrame(frame: number): void {
 
 /**
  * Generic confirm dialog: focus-trapped, Esc closes, focus returns to
- * the confirm button on open.
+ * the opener on close. Focus lands on the confirm button, or on the
+ * safe cancel action first when `destructive` is set.
  */
 export default function ConfirmModal({
   open,
@@ -38,6 +44,7 @@ export default function ConfirmModal({
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   confirmDisabled = false,
+  destructive = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
@@ -48,9 +55,12 @@ export default function ConfirmModal({
   const openFrameRef = useRef<number | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
   const onCancelRef = useRef(onCancel)
   onCancelRef.current = onCancel
+  const titleId = useId()
+  const descriptionId = useId()
 
   useEffect(() => {
     if (open) {
@@ -124,7 +134,7 @@ export default function ConfirmModal({
       activeElement instanceof HTMLElement && activeElement !== document.body
         ? activeElement
         : null
-    confirmRef.current?.focus()
+    ;(destructive ? cancelRef.current : confirmRef.current)?.focus()
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
@@ -151,16 +161,22 @@ export default function ConfirmModal({
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      if (openerRef.current?.isConnected) openerRef.current.focus()
+      if (openerRef.current?.isConnected) {
+        openerRef.current.focus()
+      } else {
+        // The opener unmounted (e.g. the row was deleted): land on the
+        // page content instead of stranding focus on <body>.
+        document.getElementById('app-content')?.focus({ preventScroll: true })
+      }
       openerRef.current = null
     }
-  }, [open, isMounted])
+  }, [open, isMounted, destructive])
 
   if (!isMounted) return null
 
   return (
     <div
-      className={`fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4 ${
+      className={`fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/50 px-4 py-4 ${
         open ? '' : 'pointer-events-none'
       }`}
       aria-hidden={!open}
@@ -172,19 +188,25 @@ export default function ConfirmModal({
         data-testid="confirm-modal"
         role={open ? 'dialog' : undefined}
         aria-modal={open ? 'true' : undefined}
-        aria-label={title}
-        className={`t-modal w-full max-w-md rounded-xl border border-line bg-card p-6 text-ink shadow-lg ${
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        className={`t-modal max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain border border-line bg-card p-6 text-ink shadow-lg ${
           open ? (isVisible ? 'is-open' : '') : 'is-closing'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="font-display text-xl font-bold">{title}</h2>
-        <div className="mt-3 text-sm text-muted">{children}</div>
-        <div className="mt-6 flex justify-end gap-3">
+        <h2 id={titleId} className="font-display text-xl font-bold [overflow-wrap:anywhere]">
+          {title}
+        </h2>
+        <div id={descriptionId} className="mt-3 text-sm text-muted">
+          {children}
+        </div>
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
           <button
+            ref={cancelRef}
             type="button"
             onClick={onCancel}
-            className="inline-flex min-h-11 items-center rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="inline-flex min-h-11 items-center border border-control-edge bg-transparent px-4 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             {cancelLabel}
           </button>
@@ -194,7 +216,7 @@ export default function ConfirmModal({
             onClick={onConfirm}
             disabled={confirmDisabled}
             aria-disabled={confirmDisabled}
-            className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
           >
             {confirmLabel}
           </button>

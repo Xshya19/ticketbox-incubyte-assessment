@@ -123,7 +123,7 @@ test('D1. full journey: register → search → book → cancel → rebook freed
     ctx.setUserToken(await storedAccessToken(page))
 
     const card = await searchEventCard(page, event.name)
-    await expect(card).toContainText('Only 5 left')
+    await expect(card).toContainText('Only 5 seats left')
 
     await openEventDetail(page, event.name)
     await bookTicketsOnDetail(page, event.name, 3)
@@ -354,7 +354,7 @@ test('D7. sold-out event → admin adds seats in a second session → user books
     // of their session (a fresh search refetches the event).
     const cardAfter = await searchEventCard(page, event.name)
     await expect(
-      cardAfter.getByRole('button', { name: 'Book tickets' }),
+      cardAfter.getByRole('link', { name: 'Book tickets' }),
     ).toBeEnabled()
     await openEventDetail(page, event.name)
     await bookTicketsOnDetail(page, event.name, 2)
@@ -566,7 +566,7 @@ test('D12. rapid double-click on Confirm creates exactly one booking', async ({
     await openEventDetail(page, event.name)
     await page.getByLabel('Number of tickets').fill('2')
     await page.getByRole('button', { name: 'Book 2 tickets' }).click()
-    const confirm = page.getByRole('button', { name: 'Confirm', exact: true })
+    const confirm = page.getByRole('button', { name: 'Book tickets', exact: true })
     await expect(confirm).toBeVisible()
 
     // Hold the booking POST open so the second click lands while
@@ -678,6 +678,16 @@ test('D14. mobile 390px: register → search → book, no console errors', async
     ctx.setUserToken(await storedAccessToken(page))
 
     await expect(page.getByTestId('event-grid')).toBeVisible()
+    const filtersToggle = page.getByRole('button', { name: 'Filters', exact: true })
+    await expect(filtersToggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByLabel('Search events')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
+    await filtersToggle.click()
+    await expect(filtersToggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByLabel('Category')).toBeVisible()
+    await expect(page.getByLabel('Venue')).toBeVisible()
+    await filtersToggle.click()
+    await expect(filtersToggle).toHaveAttribute('aria-expanded', 'false')
     const card = await searchEventCard(page, event.name)
     await expect(card).toContainText(event.name)
 

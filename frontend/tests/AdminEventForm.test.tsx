@@ -176,6 +176,48 @@ describe('AdminEventForm', () => {
     expect(mockedCreateEvent).not.toHaveBeenCalled()
   })
 
+  it('associates field errors with their inputs and focuses the first invalid field', async () => {
+    const user = userEvent.setup()
+    mockedCreateEvent.mockClear()
+    renderWithProviders(<AdminEventForm />)
+    await user.click(screen.getByRole('button', { name: /create event/i }))
+    expect(await screen.findByText('Event name is required.')).toBeInTheDocument()
+    const nameInput = screen.getByLabelText(/event name/i)
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true')
+    expect(nameInput).toHaveAttribute(
+      'aria-describedby',
+      expect.stringContaining('event-name-error'),
+    )
+    expect(document.getElementById('event-name-error')).toHaveTextContent(
+      'Event name is required.',
+    )
+    // First invalid field in the form is the event code.
+    expect(screen.getByLabelText(/event code/i)).toHaveFocus()
+    expect(mockedCreateEvent).not.toHaveBeenCalled()
+  })
+
+  it('associates an API field error with its input and focuses it', async () => {
+    const user = userEvent.setup()
+    mockedCreateEvent.mockRejectedValue(
+      apiErrorWithDetails({
+        name: ['An event with this name already exists.'],
+      }),
+    )
+    renderWithProviders(<AdminEventForm />)
+    fillValidForm()
+    await user.click(screen.getByRole('button', { name: /create event/i }))
+    expect(
+      await screen.findByText('An event with this name already exists.'),
+    ).toBeInTheDocument()
+    const nameInput = screen.getByLabelText(/event name/i)
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true')
+    expect(nameInput).toHaveAttribute(
+      'aria-describedby',
+      expect.stringContaining('event-name-error'),
+    )
+    expect(nameInput).toHaveFocus()
+  })
+
   it('shows a field error instead of submitting 0 when price and seats are empty', async () => {
     const user = userEvent.setup()
     mockedCreateEvent.mockClear()

@@ -1,21 +1,27 @@
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { EventItem } from '../api/events'
-import { eventHasStarted, useEventStarted } from '../hooks/useEventStarted'
-import { eventDay, eventMonth, formatEventDate, formatINR } from '../utils/format'
+import { useEventStarted } from '../hooks/useEventStarted'
+import {
+  CATEGORY_BLOCK,
+  eventDay,
+  eventMonth,
+  formatEventDate,
+  formatEventTime,
+  formatINR,
+} from '../utils/format'
 
 interface EventCardProps {
   event: EventItem
-  onBook?: (event: EventItem) => void
 }
 
 /**
- * Ticket-stub event card: a 92px date block on the left, a dashed
- * perforation, and the event content on the right. On mobile the stub
- * stacks with the date as a row. A sold-out card shows the ribbon
- * stacked above the category badge so the two never overlap.
+ * One ruled Playbill listing entry (not a card): an oversized date
+ * index, the event name set as poster type, and a footer row carrying
+ * price, seats and the booking action. Red is spent only on the CTA,
+ * the sold-out stamp, and the ≤10-seats warning.
  */
-export default function EventCard({ event, onBook }: EventCardProps) {
-  const navigate = useNavigate()
+export default function EventCard({ event }: EventCardProps) {
   const soldOut = event.is_sold_out || event.seats_available <= 0
   const started = useEventStarted(event.date_time, event.has_started)
   const lowSeats = !soldOut && event.seats_available <= 10
@@ -28,73 +34,114 @@ export default function EventCard({ event, onBook }: EventCardProps) {
         ? { label: 'Book tickets', reason: undefined }
         : { label: 'Booking unavailable', reason: 'Tickets cannot be booked for this event.' }
   const disabled = reason !== undefined
+  const priceLabel =
+    Number(event.ticket_price) === 0 ? 'Free' : formatINR(event.ticket_price)
 
-  const handleBook = () => {
-    if (disabled || eventHasStarted(event.date_time)) return
-    if (onBook) onBook(event)
-    else navigate(`/events/${event.id}`)
-  }
+  // The stamp animates only when seats hit zero while the page is open
+  // (cold loads render it at rest — no grid-wide stampede).
+  const [stampAnimating, setStampAnimating] = useState(false)
+  const prevSoldOutRef = useRef(soldOut)
+  useEffect(() => {
+    if (soldOut && !prevSoldOutRef.current) {
+      setStampAnimating(true)
+      const timer = window.setTimeout(() => setStampAnimating(false), 300)
+      return () => window.clearTimeout(timer)
+    }
+    prevSoldOutRef.current = soldOut
+  }, [soldOut])
+
+  const ctaClass =
+    'inline-flex min-h-11 items-center px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:bg-line disabled:text-ink'
 
   return (
     <article
       aria-label={event.name}
-      className="relative flex flex-col overflow-hidden rounded-xl border border-line bg-card text-ink shadow-sm sm:flex-row"
+      className="group flex gap-4 border-b border-control-edge/40 py-5 first:pt-0 last:border-b-0 sm:gap-6"
     >
-      {/* Date stub */}
-      <div className="flex shrink-0 flex-row items-baseline gap-2 border-b border-dashed border-line bg-paper px-5 py-4 text-primary sm:w-[92px] sm:flex-col sm:items-center sm:justify-center sm:gap-0 sm:border-b-0 sm:border-r sm:px-0">
-        <span className="font-display text-4xl font-extrabold leading-none tracking-tight">
+      {/* Date index */}
+      <div className="w-[68px] shrink-0 sm:w-[84px]">
+        <span className="block font-display text-[34px] font-extrabold leading-none tracking-[-0.02em] text-ink tabular-nums">
           {eventDay(event.date_time)}
         </span>
-        <span className="font-display text-sm font-bold tracking-wide text-muted">
+        <span className="mt-1 block text-sm font-semibold text-ink">
           {eventMonth(event.date_time)}
         </span>
+        <span className="mt-0.5 block text-xs text-muted tabular-nums">
+          {formatEventTime(event.date_time)}
+        </span>
       </div>
-      {/* Content */}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 px-5 py-4">
-        <div className="flex items-start justify-between gap-2">
-          <h2 className="font-display text-xl font-bold leading-snug">
-            {event.name}
-          </h2>
-          <span className="flex shrink-0 flex-col items-end gap-1">
-            {soldOut && !started && (
-              <span className="rounded-full bg-danger px-3 py-1 text-xs font-semibold text-white">
-                Sold out
-              </span>
-            )}
-            <span className="rounded-full border border-line bg-card px-2.5 py-1 text-xs font-medium capitalize text-muted">
-              {event.category}
-            </span>
-          </span>
+
+      {/* Listing */}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-3">
+          <p className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+            <span
+              aria-hidden="true"
+              className={`inline-block h-2.5 w-2.5 shrink-0 ${CATEGORY_BLOCK[event.category] ?? 'bg-control-edge'}`}
+            />
+            <span className="capitalize">{event.category}</span>
+          </p>
+          <p translate="no" className="font-mono text-[11px] text-muted">
+            {event.code}
+          </p>
         </div>
-        <p className="text-sm text-muted">{event.venue}</p>
-        <p className="text-sm text-muted">{formatEventDate(event.date_time)}</p>
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-sm">
-          <span className="font-semibold text-primary">
-            {formatINR(event.ticket_price)}
+        <h3 className="mt-1.5 font-display text-[21px] font-bold leading-snug tracking-[-0.015em] text-ink [overflow-wrap:anywhere] group-hover:underline group-hover:decoration-primary group-hover:decoration-2 group-hover:underline-offset-4 group-focus-within:underline group-focus-within:decoration-primary group-focus-within:decoration-2 group-focus-within:underline-offset-4">
+          {event.name}
+        </h3>
+        <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">
+          {event.venue}
+        </p>
+        <p className="mt-0.5 text-sm text-muted tabular-nums">
+          {formatEventDate(event.date_time)}
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="font-display text-lg font-extrabold tracking-[-0.01em] text-ink tabular-nums">
+            {priceLabel}
           </span>
           {soldOut ? (
-            <span className="font-medium text-muted">No seats left</span>
+            <>
+              <span className="text-sm text-muted tabular-nums">
+                No seats left
+              </span>
+              {!started && (
+                <span
+                  className={`inline-block border-2 border-primary px-2.5 py-1 font-display text-xs font-extrabold text-danger ${
+                    stampAnimating ? 'stamp-in' : '-rotate-4'
+                  }`}
+                >
+                  Sold out
+                </span>
+              )}
+            </>
           ) : lowSeats ? (
-            <span className="font-medium text-amber">
-              Only {event.seats_available} left
+            <span className="text-sm font-semibold text-amber tabular-nums">
+              Only {event.seats_available} seats left
             </span>
           ) : (
-            <span className="font-medium text-teal">
+            <span className="text-sm text-muted tabular-nums">
               {event.seats_available} seats left
             </span>
           )}
-        </p>
-        <div className="mt-3">
-          <button
-            type="button"
-            onClick={handleBook}
-            disabled={disabled}
-            aria-disabled={disabled}
-            title={reason}
-            className="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {label}
-          </button>
+          <span className="flex-1" />
+          {disabled ? (
+            <button
+              type="button"
+              disabled
+              title={reason}
+              className={`${ctaClass} bg-primary text-white`}
+            >
+              {label}
+            </button>
+          ) : (
+            <Link
+              to={`/events/${event.id}`}
+              aria-label={`Book tickets for ${event.name}`}
+              className={`${ctaClass} bg-primary text-white hover:bg-primary-hover motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.96]`}
+            >
+              {label}
+            </Link>
+          )}
         </div>
       </div>
     </article>

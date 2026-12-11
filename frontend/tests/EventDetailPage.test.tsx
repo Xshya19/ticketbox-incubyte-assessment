@@ -89,7 +89,7 @@ describe('EventDetailPage', () => {
     // The modal repeats the total before the API call (the picker also
     // shows it live, so scope the assertion to the dialog).
     expect(within(dialog).getByText(/₹3,000/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     await waitFor(() =>
       expect(mockedBookEvent).toHaveBeenCalledWith(
         '11111111-1111-1111-1111-111111111111',
@@ -126,7 +126,7 @@ describe('EventDetailPage', () => {
     await screen.findByText('Rock Night Live')
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
-    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     // The booking confirmation panel repeats the same message, so
     // scope the toast assertion to the toast region.
     const toastRegion = screen.getByTestId('toast-region')
@@ -154,10 +154,10 @@ describe('EventDetailPage', () => {
     await screen.findByText('Rock Night Live')
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
-    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     expect(mockedBookEvent).toHaveBeenCalledTimes(1)
     // While the request is in flight the Confirm button must be disabled…
-    const confirm = screen.getByRole('button', { name: /^confirm$/i })
+    const confirm = screen.getByRole('button', { name: /^book tickets$/i })
     expect(confirm).toBeDisabled()
     // …and a second activation attempt (e.g. double Enter) must not
     // fire the mutation again.
@@ -193,7 +193,7 @@ describe('EventDetailPage', () => {
     await screen.findByText('Rock Night Live')
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
-    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     const confirmation = await screen.findByTestId('booking-confirmation')
     expect(confirmation).toBeInTheDocument()
     expect(
@@ -201,7 +201,7 @@ describe('EventDetailPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows an amber "Only N left" state at ten or fewer seats', async () => {
+  it('shows an amber "Only N seats left" state at ten or fewer seats', async () => {
     mockedGetEvent.mockResolvedValue(makeEvent({ seats_available: 5 }))
     renderWithProviders(
       <Routes>
@@ -210,12 +210,12 @@ describe('EventDetailPage', () => {
       { route: '/events/11111111-1111-1111-1111-111111111111' },
     )
     await screen.findByText('Rock Night Live')
-    const seats = screen.getByText('Only 5 left')
+    const seats = screen.getByText('Only 5 seats left')
     expect(seats).toBeInTheDocument()
     expect(seats.className).toContain('text-amber')
   })
 
-  it('shows "No seats left" in danger text when sold out', async () => {
+  it('shows a danger "Sold out" stamp when sold out', async () => {
     mockedGetEvent.mockResolvedValue(
       makeEvent({ seats_available: 0, is_sold_out: true }),
     )
@@ -226,9 +226,9 @@ describe('EventDetailPage', () => {
       { route: '/events/11111111-1111-1111-1111-111111111111' },
     )
     await screen.findByText('Rock Night Live')
-    const seats = screen.getByText('No seats left')
+    const seats = screen.getByText('Sold out')
     expect(seats.className).toContain('text-danger')
-    expect(seats.className).not.toContain('text-teal')
+    expect(seats.className).toContain('border-primary')
   })
 
   it('does not show seats left for an event that has started', async () => {
@@ -300,7 +300,7 @@ describe('EventDetailPage final fix wave', () => {
         )
       }
       await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
-      await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+      await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     }
     await book(true)
     const firstConfirmation = await screen.findByTestId(
@@ -326,11 +326,10 @@ describe('EventDetailPage final fix wave', () => {
       { route: '/events/11111111-1111-1111-1111-111111111111' },
     )
     await screen.findByText('Rock Night Live')
-    expect(screen.getByText('Event code EVT-0001')).toBeInTheDocument()
-    expect(screen.getByText('100 total seats')).toBeInTheDocument()
-    // No middle-dot separator between the two values.
-    expect(screen.getByText('100 total seats').parentElement).not.toHaveTextContent(
-      '·',
-    )
+    // Label/value rows (dt/dd), no middle-dot separator between values.
+    expect(screen.getByText('Event code')).toBeInTheDocument()
+    expect(screen.getByText('EVT-0001')).toBeInTheDocument()
+    expect(screen.getByText('Total seats')).toBeInTheDocument()
+    expect(screen.getByText('100')).toBeInTheDocument()
   })
 })

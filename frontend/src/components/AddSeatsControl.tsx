@@ -3,7 +3,7 @@ import { useAddSeats } from '../hooks/useAddSeats'
 import type { EventItem } from '../api/events'
 
 const inputClass =
-  'min-h-11 w-20 rounded-lg border border-control-edge bg-card px-2 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+  'min-h-11 w-20 border border-control-edge bg-card px-2 py-2 text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:text-sm'
 
 /**
  * Inline add-seats control for one admin table row: a number input plus
@@ -47,20 +47,29 @@ export default function AddSeatsControl({
         id={`add-seats-${event.id}-${idSuffix}`}
         type="number"
         step={1}
+        inputMode="numeric"
         value={seats}
         onChange={(e) => setSeats(e.target.value)}
         placeholder="Seats"
         className={inputClass}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={
+          error ? `add-seats-${event.id}-${idSuffix}-error` : undefined
+        }
       />
       <button
         type="submit"
         disabled={addSeats.isPending}
-        className="inline-flex min-h-11 items-center rounded-lg border border-line bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex min-h-11 items-center border border-control-edge bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
       >
         Add seats
       </button>
       {error && (
-        <p role="alert" className="w-full text-xs font-medium text-danger">
+        <p
+          id={`add-seats-${event.id}-${idSuffix}-error`}
+          role="alert"
+          className="w-full text-xs font-medium text-danger"
+        >
           {error}
         </p>
       )}

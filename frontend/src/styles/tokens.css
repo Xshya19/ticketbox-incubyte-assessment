@@ -15,7 +15,9 @@
   --color-primary: #d92d20;
   --color-primary-hover: #b42318;
   --color-teal: #0e7490;
-  --color-amber: #b45309;
+  /* Dark enough for small text on its tinted badge background
+     (#b45309 on amber/10 measured 4.39:1 — below AA for text-xs). */
+  --color-amber: #92400e;
   --color-success: #15803d;
   --color-danger: #b42318;
   --color-focus: #1d4ed8;

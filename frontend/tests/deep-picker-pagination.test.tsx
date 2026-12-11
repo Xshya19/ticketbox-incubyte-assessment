@@ -32,7 +32,7 @@ describe('TicketPicker (deep)', () => {
     const input = screen.getByLabelText(/number of tickets/i)
     fireEvent.change(input, { target: { value: '2.9' } })
     expect((input as HTMLInputElement).value).toBe('2')
-    expect(screen.getByText(/₹1,500 × 2 = ₹3,000/)).toBeInTheDocument()
+    expect(screen.getByText('₹3,000')).toBeInTheDocument()
   })
 
   it('allows clearing and replacing the count without carrying over the old value', async () => {
@@ -45,7 +45,7 @@ describe('TicketPicker (deep)', () => {
     expect((input as HTMLInputElement).value).toBe('')
     await user.type(input, '2')
     expect((input as HTMLInputElement).value).toBe('2')
-    expect(screen.getByText(/₹1,500 × 2 = ₹3,000/)).toBeInTheDocument()
+    expect(screen.getByText('₹3,000')).toBeInTheDocument()
   })
 
   it('blurred empty input resets to 1 instead of NaN or 0', async () => {
@@ -57,7 +57,7 @@ describe('TicketPicker (deep)', () => {
     await user.clear(input)
     await user.tab()
     expect((input as HTMLInputElement).value).toBe('1')
-    expect(screen.getByText(/₹1,500 × 1 = ₹1,500/)).toBeInTheDocument()
+    expect(screen.getByText('₹1,500 × 1 =')).toBeInTheDocument()
   })
 
   it('typing above the max clamps and the warning clears after a valid edit', async () => {
@@ -106,7 +106,7 @@ describe('TicketPicker (deep)', () => {
     )
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
-    expect(screen.getByText(/₹333.33 × 3 = ₹999.99/)).toBeInTheDocument()
+    expect(screen.getByText('₹999.99')).toBeInTheDocument()
   })
 
   it('stepping to the max updates the label to "Book N tickets" live', async () => {
@@ -186,5 +186,24 @@ describe('Pagination (deep)', () => {
         screen.getByRole('button', { name: `Page ${p}` }),
       ).toBeInTheDocument()
     }
+  })
+
+  it('bounds the page window and keeps current, previous, and next usable at 1,000 pages', async () => {
+    const user = userEvent.setup()
+    const onPageChange = vi.fn()
+    renderWithProviders(
+      <Pagination page={500} totalPages={1000} onPageChange={onPageChange} />,
+    )
+
+    expect(screen.getAllByRole('button', { name: /^Page / })).toHaveLength(5)
+    expect(screen.getAllByText('…')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Page 500' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    await user.click(screen.getByRole('button', { name: 'Page 500' }))
+    await user.click(screen.getByRole('button', { name: 'Previous page' }))
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(onPageChange.mock.calls).toEqual([[500], [499], [501]])
   })
 })

@@ -183,6 +183,26 @@ describe('ConfirmModal (deep)', () => {
     const dialog = screen.getByRole('dialog', { name: /delete event/i })
     expect(dialog).toHaveAttribute('aria-modal', 'true')
   })
+
+  it('focuses the safe action first for a destructive confirmation', () => {
+    render(
+      <ConfirmModal
+        open
+        destructive
+        title="Delete event"
+        confirmLabel="Delete event"
+        cancelLabel="Keep event"
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      >
+        <p>Are you sure?</p>
+      </ConfirmModal>,
+    )
+    expect(screen.getByRole('button', { name: /keep event/i })).toHaveFocus()
+    expect(
+      screen.getByRole('button', { name: /^delete event$/i }),
+    ).not.toHaveFocus()
+  })
 })
 
 describe('Toast (deep)', () => {
@@ -217,7 +237,7 @@ describe('Toast (deep)', () => {
     vi.useRealTimers()
   })
 
-  it('auto-dismisses after 5 seconds', async () => {
+  it('auto-dismisses after 5 seconds, then exits over the close transition', async () => {
     renderToasts()
     fireEvent.click(screen.getByRole('button', { name: /show toast/i }))
     expect(
@@ -229,8 +249,15 @@ describe('Toast (deep)', () => {
     expect(
       screen.getByText('Booked 2 tickets for Rock Night Live'),
     ).toBeInTheDocument()
+    // Dismissal starts at 5s; at 5s+1ms it is exiting, still mounted.
     act(() => {
       vi.advanceTimersByTime(1)
+    })
+    expect(
+      screen.getByText('Booked 2 tickets for Rock Night Live'),
+    ).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(300)
     })
     expect(
       screen.queryByText('Booked 2 tickets for Rock Night Live'),
@@ -251,11 +278,68 @@ describe('Toast (deep)', () => {
     expect(screen.getByText('Second toast')).toBeInTheDocument()
   })
 
-  it('the toast region is a polite live region', () => {
+  it('the toast region itself is not a live region (toasts announce individually)', () => {
     renderToasts()
-    expect(screen.getByTestId('toast-region')).toHaveAttribute(
-      'aria-live',
-      'polite',
+    expect(screen.getByTestId('toast-region')).not.toHaveAttribute('aria-live')
+  })
+
+  it('error toasts use role="alert"; success toasts use role="status"', () => {
+    render(
+      <ToastProvider>
+        <ShowToastButton message="Booking failed" kind="error" />
+        <ShowToastButton message="Booking saved" kind="success" />
+      </ToastProvider>,
     )
+    const buttons = screen.getAllByRole('button', { name: /show toast/i })
+    fireEvent.click(buttons[0])
+    fireEvent.click(buttons[1])
+    expect(screen.getByText('Booking failed').closest('div')).toHaveAttribute(
+      'role',
+      'alert',
+    )
+    expect(screen.getByText('Booking saved').closest('div')).toHaveAttribute(
+      'role',
+      'status',
+    )
+  })
+
+  it('rises in with the toast transition and can be dismissed manually', () => {
+    renderToasts()
+    fireEvent.click(screen.getByRole('button', { name: /show toast/i }))
+    const toast = screen
+      .getByText('Booked 2 tickets for Rock Night Live')
+      .closest('div')
+    expect(toast).toHaveClass('t-toast')
+    act(() => {
+      vi.advanceTimersByTime(50)
+    })
+    expect(toast).toHaveClass('is-open')
+
+    fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    expect(
+      screen.queryByText('Booked 2 tickets for Rock Night Live'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('error toasts stay on screen longer than success toasts', () => {
+    render(
+      <ToastProvider>
+        <ShowToastButton message="Booking failed" kind="error" />
+      </ToastProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /show toast/i }))
+    expect(screen.getByText('Booking failed')).toBeInTheDocument()
+    // Past the 5s success lifetime plus its exit transition.
+    act(() => {
+      vi.advanceTimersByTime(5300)
+    })
+    expect(screen.getByText('Booking failed')).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(screen.queryByText('Booking failed')).not.toBeInTheDocument()
   })
 })

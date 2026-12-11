@@ -80,11 +80,11 @@ describe('AdminPage', () => {
       { route: '/admin' },
     )
     expect((await screen.findAllByText('Event 1')).length).toBeGreaterThan(0)
-    expect(screen.getByText('events').closest('p')).toHaveTextContent('11')
+    expect(screen.getByText(/total events?/i).closest('p')).toHaveTextContent('11')
     await user.click(screen.getByRole('button', { name: 'Page 2' }))
     expect((await screen.findAllByText('Event 11')).length).toBeGreaterThan(0)
     expect(mockedListEvents).toHaveBeenLastCalledWith(2, 10)
-    expect(screen.getByText('events').closest('p')).toHaveTextContent('11')
+    expect(screen.getByText(/total events?/i).closest('p')).toHaveTextContent('11')
     expect(
       screen
         .getAllByRole('link', { name: 'Edit' })
@@ -253,7 +253,7 @@ describe('AdminPage', () => {
     expect(
       screen.getByText('upcoming on this page').closest('p'),
     ).toHaveTextContent('2')
-    expect(screen.getByText('events').closest('p')).toHaveTextContent('2')
+    expect(screen.getByText(/total events?/i).closest('p')).toHaveTextContent('2')
   })
 
   it('AddSeatsControl shows a validation error for 0 and does not call the API', async () => {

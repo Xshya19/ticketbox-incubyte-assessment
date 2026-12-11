@@ -88,7 +88,8 @@ describe('event start cutoff', () => {
     renderWithProviders(<EventCard event={makeEvent({ date_time: STARTS_AT })} />)
 
     act(() => vi.advanceTimersByTime(999))
-    expect(screen.getByRole('button', { name: 'Book tickets' })).toBeEnabled()
+    // Before the cutoff the card CTA is a live link to the event page.
+    expect(screen.getByRole('link', { name: /book tickets for/i })).toBeInTheDocument()
 
     act(() => vi.advanceTimersByTime(1))
     expect(screen.getByRole('button', { name: 'Event started' })).toBeDisabled()
@@ -107,7 +108,7 @@ describe('event start cutoff', () => {
     renderWithProviders(<EventCard event={makeEvent({ date_time: STARTS_AT })} />)
 
     act(() => vi.advanceTimersToNextTimer())
-    expect(screen.getByRole('button', { name: 'Book tickets' })).toBeEnabled()
+    expect(screen.getByRole('link', { name: /book tickets for/i })).toBeInTheDocument()
 
     act(() => vi.advanceTimersToNextTimer())
     expect(screen.getByRole('button', { name: 'Event started' })).toBeDisabled()
@@ -115,7 +116,7 @@ describe('event start cutoff', () => {
 
   it('catches up when the page returns to visibility before its timer fires', () => {
     renderWithProviders(<EventCard event={makeEvent({ date_time: STARTS_AT })} />)
-    expect(screen.getByRole('button', { name: 'Book tickets' })).toBeEnabled()
+    expect(screen.getByRole('link', { name: /book tickets for/i })).toBeInTheDocument()
 
     vi.setSystemTime(START_TIME)
     fireEvent(document, new Event('visibilitychange'))
@@ -138,7 +139,7 @@ describe('event start cutoff', () => {
 
     vi.setSystemTime(START_TIME)
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Book tickets' }))
     })
 
     expect(bookEvent).not.toHaveBeenCalled()

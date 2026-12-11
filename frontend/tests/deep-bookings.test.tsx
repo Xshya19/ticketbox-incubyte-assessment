@@ -91,7 +91,9 @@ describe('MyBookingsPage (deep)', () => {
   it('shows a skeleton while loading', () => {
     mockedListMyBookings.mockReturnValue(new Promise(() => {}))
     renderBookings()
-    expect(screen.getByTestId('event-grid-skeleton')).toBeInTheDocument()
+    expect(
+      screen.getByRole('status', { name: /loading bookings/i }),
+    ).toBeInTheDocument()
   })
 
   it('shows the error state with the API message and retry recovers', async () => {

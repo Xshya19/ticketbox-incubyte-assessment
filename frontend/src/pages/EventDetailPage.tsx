@@ -10,6 +10,7 @@ import BookingConfirmation from '../components/BookingConfirmation'
 import TicketPicker from '../components/TicketPicker'
 import Skeleton from '../components/Skeleton'
 import {
+  CATEGORY_BLOCK,
   eventDay,
   eventMonth,
   formatEventDate,
@@ -50,7 +51,7 @@ export default function EventDetailPage() {
   if (isLoading) {
     return (
       <main className="mx-auto max-w-[1200px] bg-paper px-6 py-8 font-sans text-ink">
-        <Skeleton count={1} />
+        <Skeleton variant="panel" label="Loading event" />
       </main>
     )
   }
@@ -58,7 +59,7 @@ export default function EventDetailPage() {
   if (isError || !event) {
     return (
       <main className="mx-auto max-w-[1200px] bg-paper px-6 py-8 font-sans text-ink">
-        <p className="font-display text-xl font-bold">
+        <p role="alert" className="font-display text-xl font-bold">
           Couldn&apos;t load this event.
         </p>
         {error && (
@@ -69,7 +70,7 @@ export default function EventDetailPage() {
         <button
           type="button"
           onClick={() => void refetch()}
-          className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="mt-4 inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           Retry
         </button>
@@ -97,11 +98,11 @@ export default function EventDetailPage() {
       {
         onSuccess: (booking) => {
           setPendingCount(null)
-          setConfirmation({
-            id: booking.id,
-            message: `Booked ${count} tickets for ${event.name}`,
-          })
-          showToast(`Booked ${count} tickets for ${event.name}`)
+          const bookedMessage = `Booked ${count} ${
+            count === 1 ? 'ticket' : 'tickets'
+          } for ${event.name}`
+          setConfirmation({ id: booking.id, message: bookedMessage })
+          showToast(bookedMessage)
         },
         onError: (err) => {
           showToast(getApiErrorMessage(err), 'error')
@@ -118,14 +119,14 @@ export default function EventDetailPage() {
           message={confirmation.message}
         />
       )}
-      <article className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+      <article className="border-2 border-ink bg-card">
         <div className="grid lg:grid-cols-[minmax(0,1fr)_340px]">
           <section
             aria-label="Event details"
             className="p-5 sm:p-7 lg:p-8"
           >
             <div className="flex items-start gap-4 sm:gap-6">
-              <div className="flex h-20 w-[72px] shrink-0 flex-col items-center justify-center rounded-xl border border-line bg-paper text-primary sm:h-24 sm:w-[92px]">
+              <div className="flex h-20 w-[72px] shrink-0 flex-col items-center justify-center border-2 border-ink bg-paper text-primary sm:h-24 sm:w-[92px]">
                 <span className="font-display text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">
                   {eventDay(event.date_time)}
                 </span>
@@ -135,54 +136,73 @@ export default function EventDetailPage() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between">
-                  <h1 className="min-w-0 font-display text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere] sm:flex-1 sm:text-4xl">
+                  <h1 className="min-w-0 font-display text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere] [text-wrap:pretty] sm:flex-1 sm:text-4xl">
                     {event.name}
                   </h1>
-                  <span className="shrink-0 rounded-full border border-line bg-paper px-2.5 py-1 text-xs font-medium capitalize text-muted">
-                    {event.category}
+                  <span className="flex shrink-0 items-center gap-2 text-[12px] font-semibold text-ink">
+                    <span
+                      aria-hidden="true"
+                      className={`inline-block h-2.5 w-2.5 ${CATEGORY_BLOCK[event.category] ?? 'bg-control-edge'}`}
+                    />
+                    <span className="capitalize">{event.category}</span>
                   </span>
                 </div>
-                <p className="mt-3 text-base font-medium text-ink">
+                <p className="mt-3 text-base font-medium text-ink [overflow-wrap:anywhere]">
                   {event.venue}
                 </p>
                 <p className="mt-1 text-sm text-muted">
                   {formatEventDate(event.date_time)}
                 </p>
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <span className="font-display text-2xl font-bold tracking-tight text-primary">
-                    {formatINR(event.ticket_price)}
+                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <span className="font-display text-2xl font-extrabold tracking-[-0.01em] text-ink tabular-nums">
+                    {Number(event.ticket_price) === 0
+                      ? 'Free'
+                      : formatINR(event.ticket_price)}
                   </span>
-                  {/* Seat status stays explicit and uses the same colors as event cards. */}
+                  {/* Seat status stays explicit text, never colour alone. */}
                   {started ? (
-                    <span className="rounded-full border border-line bg-paper px-3 py-1 text-xs font-semibold text-muted">
+                    <span className="border border-control-edge bg-paper px-3 py-1 text-xs font-semibold text-muted">
                       Event started
                     </span>
                   ) : soldOut ? (
-                    <span className="rounded-full bg-danger/10 px-3 py-1 text-xs font-semibold text-danger">
-                      No seats left
+                    <span className="inline-block -rotate-4 border-2 border-primary px-3 py-1 font-display text-xs font-extrabold text-danger">
+                      Sold out
                     </span>
                   ) : lowSeats ? (
-                    <span className="rounded-full bg-amber/10 px-3 py-1 text-xs font-semibold text-amber">
-                      Only {event.seats_available} left
+                    <span className="bg-amber/10 px-3 py-1 text-xs font-semibold text-amber">
+                      Only {event.seats_available} seats left
                     </span>
                   ) : (
-                    <span className="rounded-full bg-teal/10 px-3 py-1 text-xs font-semibold text-teal">
+                    <span className="text-sm font-medium text-muted tabular-nums">
                       {event.seats_available} seats left
                     </span>
                   )}
                 </div>
-                <p className="mt-5 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-4 text-xs text-muted">
-                  <span>Event code {event.code}</span>
-                  <span>{event.total_seats} total seats</span>
-                </p>
+                <dl className="mt-6 border-t border-line pt-4 text-sm">
+                  <div className="flex items-baseline gap-2">
+                    <dt className="text-muted">Event code</dt>
+                    <span aria-hidden="true" className="flex-1 border-b-2 border-dotted border-control-edge" />
+                    <dd translate="no" className="font-mono text-xs font-medium text-ink">
+                      {event.code}
+                    </dd>
+                  </div>
+                  <div className="mt-2 flex items-baseline gap-2 tabular-nums">
+                    <dt className="text-muted">Total seats</dt>
+                    <span aria-hidden="true" className="flex-1 border-b-2 border-dotted border-control-edge" />
+                    <dd className="font-semibold text-ink">{event.total_seats}</dd>
+                  </div>
+                </dl>
               </div>
             </div>
           </section>
 
           <aside
             aria-label="Booking panel"
-            className="border-t border-line bg-paper/70 p-5 sm:p-7 lg:border-l lg:border-t-0 lg:p-8"
+            className="relative p-5 sm:p-7 lg:p-8"
           >
+            {/* Tear-off booking coupon: the one place perforation is
+                functional anatomy (Counterfoil hybrid). */}
+            <div className="h-full border-2 border-dashed border-ink bg-paper p-5">
             <h2 className="font-display text-xl font-bold">
               Book tickets
             </h2>
@@ -215,13 +235,14 @@ export default function EventDetailPage() {
                     disabled
                     aria-disabled="true"
                     title="This event has already started."
-                    className="mt-4 min-h-11 cursor-not-allowed rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white opacity-50"
+                    className="mt-4 min-h-11 cursor-not-allowed bg-line px-4 py-2 text-sm font-semibold text-ink"
                   >
                     Book tickets
                   </button>
                 )}
               </>
             )}
+            </div>
           </aside>
         </div>
       </article>
@@ -229,7 +250,7 @@ export default function EventDetailPage() {
       <ConfirmModal
         open={pendingCount !== null && bookable}
         title="Confirm booking"
-        confirmLabel="Confirm"
+        confirmLabel="Book tickets"
         confirmDisabled={bookTicket.isPending || !bookable}
         onConfirm={confirmBooking}
         onCancel={() => setPendingCount(null)}

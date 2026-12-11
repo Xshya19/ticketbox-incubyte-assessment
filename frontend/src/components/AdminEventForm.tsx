@@ -17,7 +17,7 @@ const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'other']
 const CODE_PATTERN = /^[A-Z0-9-]{3,20}$/
 
 const inputClass =
-  'min-h-11 w-full rounded-lg border border-control-edge bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+  'min-h-11 w-full border border-control-edge bg-card px-3 py-2 text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:text-sm'
 
 const labelClass = 'mb-1 block text-sm font-medium'
 
@@ -43,6 +43,17 @@ interface FormFields {
   price: string
   seats: string
 }
+
+/** Field error key -> input id, in DOM order (focus goes to the first). */
+const FOCUS_ORDER: Array<readonly [string, string]> = [
+  ['code', 'event-code'],
+  ['name', 'event-name'],
+  ['venue', 'event-venue'],
+  ['category', 'event-category'],
+  ['date_time', 'event-date-time'],
+  ['ticket_price', 'event-price'],
+  ['seats_available', 'event-seats'],
+]
 
 const EMPTY_FIELDS: FormFields = {
   code: '',
@@ -73,6 +84,20 @@ export default function AdminEventForm() {
   const [fields, setFields] = useState<FormFields>(EMPTY_FIELDS)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [generalError, setGeneralError] = useState<string | null>(null)
+  const [focusFieldId, setFocusFieldId] = useState<string | null>(null)
+
+  // After a failed save, move focus to the first invalid field so
+  // keyboard and screen-reader users land on the problem, in DOM order.
+  useEffect(() => {
+    if (!focusFieldId) return
+    document.getElementById(focusFieldId)?.focus()
+    setFocusFieldId(null)
+  }, [focusFieldId, fieldErrors])
+
+  const focusFirstInvalid = (errors: Record<string, string>) => {
+    const first = FOCUS_ORDER.find(([key]) => errors[key])
+    if (first) setFocusFieldId(first[1])
+  }
 
   const {
     data: event,
@@ -123,6 +148,7 @@ export default function AdminEventForm() {
       const parsed = parseApiError(err)
       if (Object.keys(parsed.fields).length > 0) {
         setFieldErrors(parsed.fields)
+        focusFirstInvalid(parsed.fields)
         setGeneralError(null)
       } else {
         setFieldErrors({})
@@ -134,7 +160,7 @@ export default function AdminEventForm() {
   if (isEdit && isLoading) {
     return (
       <main className="mx-auto max-w-[720px] bg-paper px-6 py-8 font-sans text-ink">
-        <Skeleton count={1} />
+        <Skeleton variant="panel" label="Loading event" />
       </main>
     )
   }
@@ -148,7 +174,7 @@ export default function AdminEventForm() {
         <button
           type="button"
           onClick={() => void refetch()}
-          className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="mt-4 inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           Retry
         </button>
@@ -176,7 +202,7 @@ export default function AdminEventForm() {
     const errors: Record<string, string> = {}
     if (!CODE_PATTERN.test(fields.code)) {
       errors.code =
-        'Code must be 3–20 characters: uppercase letters, numbers and hyphens.'
+        'Code must be 3 to 20 characters: uppercase letters, numbers and hyphens.'
     }
     if (fields.name.trim() === '') {
       errors.name = 'Event name is required.'
@@ -205,6 +231,7 @@ export default function AdminEventForm() {
     }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
+      focusFirstInvalid(errors)
       setGeneralError(null)
       return
     }
@@ -221,12 +248,26 @@ export default function AdminEventForm() {
     })
   }
 
-  const fieldError = (key: string) =>
+  const fieldError = (key: string, inputId: string) =>
     fieldErrors[key] ? (
-      <p role="alert" className="mt-1 text-xs font-medium text-danger">
+      <p
+        id={`${inputId}-error`}
+        role="alert"
+        className="mt-1 text-xs font-medium text-danger"
+      >
         {fieldErrors[key]}
       </p>
     ) : null
+
+  // Pairs each input with its error text for assistive technology:
+  // aria-invalid plus aria-describedby pointing at the message below it.
+  const errorProps = (key: string, inputId: string) =>
+    fieldErrors[key]
+      ? {
+          'aria-invalid': true as const,
+          'aria-describedby': `${inputId}-error`,
+        }
+      : { 'aria-invalid': undefined, 'aria-describedby': undefined }
 
   return (
     <main className="mx-auto max-w-[720px] bg-paper px-6 py-8 font-sans text-ink">
@@ -242,7 +283,7 @@ export default function AdminEventForm() {
       <form
         onSubmit={submit}
         noValidate
-        className="mt-6 flex flex-col gap-5 rounded-xl border border-line bg-card p-6"
+        className="mt-6 flex flex-col gap-5 border border-line bg-card p-6"
       >
         {generalError && (
           <p role="alert" className="text-sm font-medium text-danger">
@@ -257,6 +298,8 @@ export default function AdminEventForm() {
           <input
             id="event-code"
             type="text"
+            maxLength={20}
+            spellCheck={false}
             value={fields.code}
             onChange={(e) =>
               setFields((prev) => ({
@@ -265,20 +308,32 @@ export default function AdminEventForm() {
               }))
             }
             className={inputClass}
-            aria-describedby="event-code-hint"
-            aria-invalid={!codeValid}
+            aria-describedby={[
+              'event-code-hint',
+              codeValid && fieldErrors.code ? 'event-code-error' : null,
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined}
+            aria-invalid={!codeValid || Boolean(fieldErrors.code)}
           />
           {codeValid ? (
             <p id="event-code-hint" className="mt-1 text-xs text-muted">
-              3–20 characters: uppercase letters, numbers and hyphens.
+              3 to 20 characters: uppercase letters, numbers and hyphens.
             </p>
           ) : (
-            <p role="alert" className="mt-1 text-xs font-medium text-danger">
-              Code must be 3–20 characters: uppercase letters, numbers and
+            <p
+              id="event-code-hint"
+              role="alert"
+              className="mt-1 text-xs font-medium text-danger"
+            >
+              Code must be 3 to 20 characters: uppercase letters, numbers and
               hyphens.
             </p>
           )}
-          {fieldError('code')}
+          {/* API code errors (e.g. duplicate) only render when the pattern
+              itself is valid — otherwise the pattern alert above already
+              carries the message and showing both would duplicate it. */}
+          {codeValid && fieldError('code', 'event-code')}
         </div>
 
         <div>
@@ -288,11 +343,13 @@ export default function AdminEventForm() {
           <input
             id="event-name"
             type="text"
+            maxLength={200}
             value={fields.name}
             onChange={set('name')}
             className={inputClass}
+            {...errorProps('name', 'event-name')}
           />
-          {fieldError('name')}
+          {fieldError('name', 'event-name')}
         </div>
 
         <div>
@@ -302,11 +359,13 @@ export default function AdminEventForm() {
           <input
             id="event-venue"
             type="text"
+            maxLength={200}
             value={fields.venue}
             onChange={set('venue')}
             className={inputClass}
+            {...errorProps('venue', 'event-venue')}
           />
-          {fieldError('venue')}
+          {fieldError('venue', 'event-venue')}
         </div>
 
         <div>
@@ -318,6 +377,7 @@ export default function AdminEventForm() {
             value={fields.category}
             onChange={set('category')}
             className={inputClass}
+            {...errorProps('category', 'event-category')}
           >
             {CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -325,7 +385,7 @@ export default function AdminEventForm() {
               </option>
             ))}
           </select>
-          {fieldError('category')}
+          {fieldError('category', 'event-category')}
         </div>
 
         <div>
@@ -339,8 +399,9 @@ export default function AdminEventForm() {
             value={fields.dateTime}
             onChange={set('dateTime')}
             className={inputClass}
+            {...errorProps('date_time', 'event-date-time')}
           />
-          {fieldError('date_time')}
+          {fieldError('date_time', 'event-date-time')}
         </div>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -351,13 +412,15 @@ export default function AdminEventForm() {
             <input
               id="event-price"
               type="number"
+              inputMode="decimal"
               min={0}
               step="0.01"
               value={fields.price}
               onChange={set('price')}
               className={inputClass}
+              {...errorProps('ticket_price', 'event-price')}
             />
-            {fieldError('ticket_price')}
+            {fieldError('ticket_price', 'event-price')}
           </div>
 
           <div>
@@ -367,13 +430,15 @@ export default function AdminEventForm() {
             <input
               id="event-seats"
               type="number"
+              inputMode="numeric"
               min={0}
               step={1}
               value={fields.seats}
               onChange={set('seats')}
               className={inputClass}
+              {...errorProps('seats_available', 'event-seats')}
             />
-            {fieldError('seats_available')}
+            {fieldError('seats_available', 'event-seats')}
           </div>
         </div>
 
@@ -381,14 +446,14 @@ export default function AdminEventForm() {
           <button
             type="button"
             onClick={() => navigate('/admin')}
-            className="inline-flex min-h-11 items-center rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="inline-flex min-h-11 items-center border border-control-edge bg-transparent px-4 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={save.isPending}
-            className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
           >
             {save.isPending
               ? 'Saving…'

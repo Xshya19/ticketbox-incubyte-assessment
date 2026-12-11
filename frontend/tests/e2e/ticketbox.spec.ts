@@ -152,7 +152,7 @@ test('4. admin creates event → appears on dashboard', async ({
     const token = await storedAccessToken(page)
     ctx.setUserToken(token)
     const res = await request.get(
-      `http://localhost:8000/api/events/search?q=${encodeURIComponent(name)}`,
+      `${API_URL}/events/search?q=${encodeURIComponent(name)}`,
       { headers: { Authorization: `Bearer ${token}` } },
     )
     const body = await res.json()
@@ -191,7 +191,7 @@ test('5. admin adds seats to sold-out event → Book re-enables', async ({
     // Book is back on the dashboard.
     const card = await searchEventCard(page, event.name)
     await expect(
-      card.getByRole('button', { name: 'Book tickets' }),
+      card.getByRole('link', { name: 'Book tickets' }),
     ).toBeEnabled()
   } finally {
     await ctx.cleanup()
