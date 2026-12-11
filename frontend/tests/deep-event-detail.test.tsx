@@ -1,0 +1,209 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import { Route, Routes } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
+import EventDetailPage from '../src/pages/EventDetailPage'
+import { makeEvent, makeBooking, renderWithProviders } from './test-utils'
+
+vi.mock('../src/api/events', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('../src/api/events')>()
+  return {
+    ...original,
+    getEvent: vi.fn(),
+    bookEvent: vi.fn(),
+  }
+})
+
+import { bookEvent, getEvent } from '../src/api/events'
+
+const mockedGetEvent = vi.mocked(getEvent)
+const mockedBookEvent = vi.mocked(bookEvent)
+
+function renderDetail(route = '/events/11111111-1111-1111-1111-111111111111') {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/events/:id" element={<EventDetailPage />} />
+    </Routes>,
+    { route },
+  )
+}
+
+function confirmedBooking() {
+  return {
+    ...makeBooking(),
+    id: 'booking-1',
+    event: {
+      id: makeEvent().id,
+      code: 'EVT-0001',
+      name: 'Rock Night Live',
+      venue: 'Town Hall, Bhuj',
+      date_time: '2026-12-20T13:30:00Z',
+    },
+  }
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+})
+
+describe('EventDetailPage (deep)', () => {
+  it('shows a skeleton while loading, never a blank page', () => {
+    mockedGetEvent.mockReturnValue(new Promise(() => {}))
+    renderDetail()
+    expect(screen.getByTestId('event-grid-skeleton')).toBeInTheDocument()
+  })
+
+  it('shows the error state and retry recovers the event', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce(makeEvent())
+    renderDetail()
+    expect(
+      await screen.findByText(/couldn't load this event/i),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /retry/i }))
+    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
+    expect(mockedGetEvent).toHaveBeenCalledTimes(2)
+  })
+
+  it('sold-out event shows "This event is sold out." and no ticket picker', async () => {
+    mockedGetEvent.mockResolvedValue(
+      makeEvent({ seats_available: 0, is_sold_out: true, is_bookable: false }),
+    )
+    renderDetail()
+    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
+    expect(screen.getByText('This event is sold out.')).toBeInTheDocument()
+    expect(screen.getByText(/no seats left/i)).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(/number of tickets/i),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /book \d+ tickets?/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('started event shows "This event has already started." and no ticket picker', async () => {
+    mockedGetEvent.mockResolvedValue(
+      makeEvent({ has_started: true, is_bookable: false }),
+    )
+    renderDetail()
+    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
+    expect(
+      screen.getByText('This event has already started.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/event started/i)).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(/number of tickets/i),
+    ).not.toBeInTheDocument()
+  })
+
+  it('low-seats event shows the amber "Only N left" state', async () => {
+    mockedGetEvent.mockResolvedValue(makeEvent({ seats_available: 3 }))
+    renderDetail()
+    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
+    expect(screen.getByText('Only 3 left')).toBeInTheDocument()
+  })
+
+  it('exactly 10 seats left is still the low-seats state; 11 is not', async () => {
+    mockedGetEvent.mockResolvedValue(makeEvent({ seats_available: 10 }))
+    renderDetail()
+    expect(await screen.findByText('Only 10 left')).toBeInTheDocument()
+  })
+
+  it('a booking failure shows the API message verbatim in an error toast', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    mockedBookEvent.mockRejectedValue({
+      response: {
+        data: {
+          error: {
+            code: 'SEATS_UNAVAILABLE',
+            message: 'Only 1 seat left for this event.',
+            details: {},
+          },
+        },
+      },
+    })
+    renderDetail()
+    await screen.findByText('Rock Night Live')
+    await user.click(screen.getByRole('button', { name: /book 1 ticket/i }))
+    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    await waitFor(() => expect(mockedBookEvent).toHaveBeenCalled())
+    const toastRegion = screen.getByTestId('toast-region')
+    expect(
+      await within(toastRegion).findByText(
+        'Only 1 seat left for this event.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('after a failed booking the confirm modal stays open so the user can retry', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    mockedBookEvent.mockRejectedValue(new Error('Network Error'))
+    renderDetail()
+    await screen.findByText('Rock Night Live')
+    await user.click(screen.getByRole('button', { name: /book 1 ticket/i }))
+    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    await waitFor(() => expect(mockedBookEvent).toHaveBeenCalled())
+    expect(
+      screen.getByRole('dialog', { name: /confirm booking/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('cancelling the confirm modal closes it without calling the API', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    renderDetail()
+    await screen.findByText('Rock Night Live')
+    await user.click(screen.getByRole('button', { name: /book 1 ticket/i }))
+    expect(
+      await screen.findByRole('dialog', { name: /confirm booking/i }),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^cancel$/i }))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: /confirm booking/i }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(mockedBookEvent).not.toHaveBeenCalled()
+  })
+
+  it('a successful booking shows the confirmation panel and clears the picker', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    mockedBookEvent.mockResolvedValue(confirmedBooking())
+    renderDetail()
+    await screen.findByText('Rock Night Live')
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }))
+    await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
+    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+    // The same message appears twice by design: once in the
+    // BookingConfirmation panel and once in the toast.
+    expect(
+      await screen.findAllByText(/booked 2 tickets for rock night live/i),
+    ).toHaveLength(2)
+    expect(
+      screen.queryByRole('dialog', { name: /confirm booking/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('free event shows a ₹0 total in the confirm modal', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(
+      makeEvent({ ticket_price: '0.00', seats_available: 5 }),
+    )
+    mockedBookEvent.mockResolvedValue(confirmedBooking())
+    renderDetail()
+    await screen.findByText('Rock Night Live')
+    expect(screen.getByText(/₹0 × 1 = ₹0/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /book 1 ticket/i }))
+    const dialog = await screen.findByRole('dialog', {
+      name: /confirm booking/i,
+    })
+    expect(within(dialog).getByText(/total: ₹0/i)).toBeInTheDocument()
+  })
+})

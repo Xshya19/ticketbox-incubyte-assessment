@@ -43,7 +43,7 @@ describe('SearchFilters', () => {
     await user.type(screen.getByLabelText(/to date/i), '2026-12-10')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
     expect(
-      screen.getByText(/date from must be before date to/i),
+      screen.getByText(/date from must be on or before date to/i),
     ).toBeInTheDocument()
     expect(onSearch).not.toHaveBeenCalled()
   })

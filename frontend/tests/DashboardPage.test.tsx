@@ -20,6 +20,18 @@ function pagedResults(results: ReturnType<typeof makeEvent>[], count = 1) {
 }
 
 describe('DashboardPage', () => {
+  it('opens with a theatre hero that scrolls to event search', async () => {
+    mockedListEvents.mockResolvedValue(pagedResults([], 0))
+    renderWithProviders(<DashboardPage />)
+
+    expect(
+      await screen.findByRole('heading', { name: /find your next great night/i }),
+    ).toBeInTheDocument()
+    const browse = screen.getByRole('link', { name: /browse events/i })
+    expect(browse).toHaveAttribute('href', '#event-search')
+    expect(screen.getByRole('region', { name: /event discovery/i })).toBeInTheDocument()
+  })
+
   it('shows skeletons while loading', () => {
     mockedListEvents.mockReturnValue(new Promise(() => {}))
     renderWithProviders(<DashboardPage />)

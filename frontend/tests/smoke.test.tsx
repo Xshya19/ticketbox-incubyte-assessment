@@ -2,13 +2,9 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App'
 
-/** Scaffold smoke test: the starter page renders. Real component tests
-    (EventCard, TicketPicker, ...) land with their features in Phases 4–5. */
-describe('App scaffold', () => {
-  it('renders the TicketBox heading', () => {
+describe('App entry', () => {
+  it('shows the sign-in screen to an unauthenticated visitor', () => {
     render(<App />)
-    expect(
-      screen.getByRole('heading', { name: 'TicketBox' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument()
   })
 })
