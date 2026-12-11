@@ -31,3 +31,6 @@ npm-debug.log*
 # IDE
 .vscode/
 .idea/
+
+# Single-click starter's private local PostgreSQL cluster (see start.sh)
+.local-pg/
