@@ -58,9 +58,9 @@ function expectCleanConsole(watch: ConsoleWatch) {
   expect(watch.failedRequests, 'failed API requests').toEqual([])
 }
 
-test.beforeEach(({}, testInfo) => {
-  // The shared VM runs ~15 agents concurrently; give deep journeys
-  // room instead of treating slow timing as a failure.
+test.beforeEach(({ page }, testInfo) => {
+  // The data-backed journeys span multiple screens and API requests.
+  page.setDefaultTimeout(15_000)
   testInfo.setTimeout(120_000)
 })
 

@@ -61,7 +61,6 @@ describe('TicketPicker (deep)', () => {
   })
 
   it('typing above the max clamps and the warning clears after a valid edit', async () => {
-    const user = userEvent.setup()
     renderWithProviders(
       <TicketPicker event={makeEvent({ seats_available: 3 })} onConfirm={vi.fn()} />,
     )
