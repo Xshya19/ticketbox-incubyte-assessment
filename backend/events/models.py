@@ -11,6 +11,7 @@ import uuid
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 from core.validators import validate_event_code
@@ -58,6 +59,11 @@ class Event(models.Model):
             models.CheckConstraint(
                 condition=models.Q(total_seats__gte=0), name="event_total_seats_gte_0"
             ),
+            models.CheckConstraint(
+                condition=models.Q(seats_available__lte=models.F("total_seats")),
+                name="event_available_lte_total",
+            ),
+            models.UniqueConstraint(Lower("code"), name="event_code_ci_unique"),
         ]
 
     def save(self, *args, **kwargs):

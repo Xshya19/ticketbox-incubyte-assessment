@@ -190,9 +190,11 @@ class Command(BaseCommand):
         )
 
     def _seed_admin(self):
-        user, _ = CustomUser.objects.get_or_create(
-            email=ADMIN_EMAIL, defaults={"full_name": ADMIN_NAME}
+        user, created = CustomUser.objects.get_or_create(
+            email=ADMIN_EMAIL,
+            defaults={"full_name": ADMIN_NAME, "password": ""},
         )
-        user.set_password(ADMIN_PASSWORD)
-        user.save(update_fields=["password"])
+        if created:
+            user.set_password(ADMIN_PASSWORD)
+            user.save(update_fields=["password"])
         return promote_to_admin(email=ADMIN_EMAIL)

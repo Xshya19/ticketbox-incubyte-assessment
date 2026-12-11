@@ -665,11 +665,8 @@ def test_seats_invariant_holds_when_event_sells_out_then_cancels():
 
 
 @pytest.mark.django_db
-def test_seed_demo_events_violate_seats_invariant_by_design():
-    """Seeded demo events pre-bake 'sold' seats (e.g. 42 available of
-    300 total) with NO booking rows, so available + confirmed-sold !=
-    total for seeded data. Any invariant check run against the seeded
-    dev DB fails; the invariant only holds for service-created data."""
+def test_seed_demo_events_use_available_inventory_without_booking_rows():
+    """Seed data intentionally represents unavailable seats without bookings."""
     from django.core.management import call_command as _cc
 
     with override_settings(DEBUG=True):
@@ -678,8 +675,10 @@ def test_seed_demo_events_violate_seats_invariant_by_design():
         _os.environ["SEED_DEMO"] = "true"
         _cc("seed_demo")
     event = Event.objects.get(code="TB-2026-001")
-    sold = (
-        Booking.objects.filter(event=event, status=Booking.Status.CONFIRMED).count()
-    )
+    sold = Booking.objects.filter(
+        event=event, status=Booking.Status.CONFIRMED
+    ).aggregate(total=models_sum("tickets"))["total"] or 0
     assert sold == 0
-    _assert_seats_invariant(event, msg="seeded TB-2026-001")
+    assert event.seats_available == 42
+    assert event.total_seats == 300
+    assert event.seats_available <= event.total_seats

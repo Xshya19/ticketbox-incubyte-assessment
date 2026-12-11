@@ -40,6 +40,12 @@ class Booking(models.Model):
             models.Index(fields=["user", "-booked_at"]),
             models.Index(fields=["event", "status"]),
         ]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(tickets__gt=0), name="booking_tickets_gt_0"),
+            models.CheckConstraint(
+                condition=models.Q(total_price__gte=0), name="booking_total_price_gte_0"
+            ),
+        ]
 
     @property
     def can_cancel(self) -> bool:
