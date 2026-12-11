@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './hooks/useAuth'
 import { ToastProvider } from './components/Toast'
@@ -16,6 +16,25 @@ import RegisterPage from './pages/RegisterPage'
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
 })
+
+function NotFoundPage() {
+  return (
+    <main className="mx-auto max-w-[1200px] bg-paper px-6 py-16 font-sans text-ink">
+      <h1 className="font-display text-3xl font-extrabold tracking-tight">
+        That page doesn&apos;t exist.
+      </h1>
+      <p className="mt-2 text-sm text-muted">
+        The link may be old. Browse the events to find your way back.
+      </p>
+      <Link
+        to="/"
+        className="mt-6 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        Browse events
+      </Link>
+    </main>
+  )
+}
 
 function Header() {
   const { user, logout } = useAuth()
@@ -120,7 +139,7 @@ function App() {
                     </AdminRoute>
                   }
                 />
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </div>
           </BrowserRouter>

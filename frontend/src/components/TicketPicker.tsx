@@ -11,6 +11,7 @@ interface TicketPickerProps {
 export default function TicketPicker({ event, onConfirm }: TicketPickerProps) {
   const max = event.seats_available
   const [count, setCount] = useState(1)
+  const [inputValue, setInputValue] = useState('1')
   const [message, setMessage] = useState('')
 
   const clamp = (value: number): number => {
@@ -27,13 +28,28 @@ export default function TicketPicker({ event, onConfirm }: TicketPickerProps) {
   }
 
   const handleInput = (raw: string) => {
-    const parsed = Number.parseInt(raw, 10)
-    if (Number.isNaN(parsed)) {
+    if (raw === '') {
+      setInputValue('')
       setCount(1)
       setMessage('')
       return
     }
-    setCount(clamp(parsed))
+    const parsed = Number.parseInt(raw, 10)
+    if (Number.isNaN(parsed)) {
+      setInputValue('')
+      setCount(1)
+      setMessage('')
+      return
+    }
+    const next = clamp(parsed)
+    setCount(next)
+    setInputValue(String(next))
+  }
+
+  const handleStep = (amount: number) => {
+    const next = clamp(count + amount)
+    setCount(next)
+    setInputValue(String(next))
   }
 
   const unit = formatINR(event.ticket_price)
@@ -46,7 +62,7 @@ export default function TicketPicker({ event, onConfirm }: TicketPickerProps) {
           type="button"
           aria-label="Decrease tickets"
           disabled={count <= 1}
-          onClick={() => setCount((c) => clamp(c - 1))}
+          onClick={() => handleStep(-1)}
           className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-card text-xl font-semibold text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
         >
           −
@@ -60,15 +76,18 @@ export default function TicketPicker({ event, onConfirm }: TicketPickerProps) {
           type="number"
           min={1}
           max={max}
-          value={count}
+          value={inputValue}
           onChange={(e) => handleInput(e.target.value)}
+          onBlur={() => {
+            if (inputValue === '') setInputValue(String(count))
+          }}
           className="w-20 rounded-lg border border-line bg-card px-3 py-2 text-center text-base font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         />
         <button
           type="button"
           aria-label="Increase tickets"
           disabled={count >= max}
-          onClick={() => setCount((c) => clamp(c + 1))}
+          onClick={() => handleStep(1)}
           className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-card text-xl font-semibold text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
         >
           +

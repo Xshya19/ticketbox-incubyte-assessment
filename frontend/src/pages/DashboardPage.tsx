@@ -27,14 +27,38 @@ export default function DashboardPage() {
 
   return (
     <main className="mx-auto max-w-[1200px] bg-paper px-6 py-8 font-sans text-ink">
-      <h1 className="font-display text-3xl font-extrabold tracking-tight">
-        TicketBox
-      </h1>
-      <p className="mt-1 text-sm text-muted">
-        Find something worth going to.
-      </p>
+      <section
+        role="region"
+        aria-label="Event discovery"
+        className="relative isolate overflow-hidden rounded-2xl bg-ink"
+      >
+        <img
+          src="/theater.webp"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 z-0 h-full w-full object-cover object-[64%_48%]"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-10 bg-gradient-to-r from-ink/95 via-ink/75 to-ink/15"
+        />
+        <div className="relative z-20 flex min-h-[310px] max-w-2xl flex-col items-start justify-center px-6 py-10 sm:min-h-[350px] sm:px-10 md:px-12">
+          <h1 className="max-w-xl font-display text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
+            Find your next great night out.
+          </h1>
+          <p className="mt-4 max-w-lg text-base leading-relaxed text-white/85 sm:text-lg">
+            Live music, theatre, sport and more—one good plan away.
+          </p>
+          <a
+            href="#event-search"
+            className="mt-7 inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            Browse events
+          </a>
+        </div>
+      </section>
 
-      <div className="mt-6">
+      <div id="event-search" className="mt-6 scroll-mt-4">
         <SearchFilters onSearch={handleSearch} onClear={handleClear} />
       </div>
 
@@ -57,7 +81,19 @@ export default function DashboardPage() {
               Retry
             </button>
           </div>
-        ) : !data || data.results.length === 0 ? (
+        ) : !data ? (
+          <EmptyState
+            title="No events yet"
+            message="There are no upcoming events right now. Check back soon."
+          />
+        ) : data.results.length === 0 && data.count > 0 ? (
+          <EmptyState
+            title="No events on this page"
+            message="The event list changed while you were browsing. Return to the first page to see what is available."
+            actionLabel="Show first page"
+            onAction={() => setPage(1)}
+          />
+        ) : data.results.length === 0 ? (
           searching ? (
             <EmptyState
               title="No events match your search"

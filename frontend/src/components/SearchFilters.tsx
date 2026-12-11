@@ -33,7 +33,15 @@ export default function SearchFilters({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (dateFrom && dateTo && dateFrom > dateTo) {
-      setError('Date from must be before date to.')
+      setError('Date from must be on or before date to.')
+      return
+    }
+    if (minPrice && maxPrice && Number(minPrice) > Number(maxPrice)) {
+      setError('Min price must be less than or equal to max price.')
+      return
+    }
+    if ([minPrice, maxPrice].some((price) => price !== '' && Number(price) < 0)) {
+      setError('Prices must be 0 or more.')
       return
     }
     setError('')
@@ -63,6 +71,7 @@ export default function SearchFilters({
   return (
     <form
       onSubmit={handleSubmit}
+      noValidate
       className="rounded-xl border border-line bg-card p-4"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

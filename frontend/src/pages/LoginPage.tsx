@@ -13,9 +13,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (isSubmitting) return
+    setIsSubmitting(true)
     setError('')
     setFieldErrors({})
     try {
@@ -25,6 +28,8 @@ export default function LoginPage() {
       const parsed = parseApiError(err)
       setError(parsed.message)
       setFieldErrors(parsed.fields)
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -80,9 +85,10 @@ export default function LoginPage() {
           </div>
           <button
             type="submit"
+            disabled={isSubmitting}
             className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            Log in
+            {isSubmitting ? 'Logging in…' : 'Log in'}
           </button>
         </form>
         <p className="mt-4 text-sm text-muted">

@@ -241,6 +241,7 @@ export default function AdminEventForm() {
 
       <form
         onSubmit={submit}
+        noValidate
         className="mt-6 flex flex-col gap-5 rounded-xl border border-line bg-card p-6"
       >
         {generalError && (
