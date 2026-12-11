@@ -5,20 +5,23 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('bookings', '0001_initial'),
-        ('events', '0002_event_event_available_lte_total_and_more'),
+        ("bookings", "0001_initial"),
+        ("events", "0002_event_event_available_lte_total_and_more"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.AddConstraint(
-            model_name='booking',
-            constraint=models.CheckConstraint(condition=models.Q(('tickets__gt', 0)), name='booking_tickets_gt_0'),
+            model_name="booking",
+            constraint=models.CheckConstraint(
+                condition=models.Q(("tickets__gt", 0)), name="booking_tickets_gt_0"
+            ),
         ),
         migrations.AddConstraint(
-            model_name='booking',
-            constraint=models.CheckConstraint(condition=models.Q(('total_price__gte', 0)), name='booking_total_price_gte_0'),
+            model_name="booking",
+            constraint=models.CheckConstraint(
+                condition=models.Q(("total_price__gte", 0)), name="booking_total_price_gte_0"
+            ),
         ),
     ]

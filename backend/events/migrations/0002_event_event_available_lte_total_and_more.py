@@ -6,19 +6,23 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('events', '0001_initial'),
+        ("events", "0001_initial"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.AddConstraint(
-            model_name='event',
-            constraint=models.CheckConstraint(condition=models.Q(('seats_available__lte', models.F('total_seats'))), name='event_available_lte_total'),
+            model_name="event",
+            constraint=models.CheckConstraint(
+                condition=models.Q(("seats_available__lte", models.F("total_seats"))),
+                name="event_available_lte_total",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='event',
-            constraint=models.UniqueConstraint(django.db.models.functions.text.Lower('code'), name='event_code_ci_unique'),
+            model_name="event",
+            constraint=models.UniqueConstraint(
+                django.db.models.functions.text.Lower("code"), name="event_code_ci_unique"
+            ),
         ),
     ]

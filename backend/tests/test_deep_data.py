@@ -9,7 +9,7 @@ where the point is what the DB itself guarantees:
 * unique constraints at the DB level, including case behaviour,
 * migration correctness (clean apply on an empty DB, no pending
   model changes, applied state matches the models),
-* seed idempotency (second run: no duplicates, dates re-anchor),
+* seed idempotency (second run: preserve existing events and create missing ones),
 * orphaned rows after cancel / delete, FK behaviour on user delete,
 * audit-trail completeness (what is actually recorded),
 * total_price snapshot integrity,
@@ -367,21 +367,20 @@ def test_seed_second_run_counts_identical_and_admin_intact(seed_env):
 
 @pytest.mark.django_db
 @override_settings(DEBUG=True)
-def test_seed_second_run_reanchors_dates_and_restores_mutated_fields(seed_env):
+def test_seed_second_run_creates_missing_event_and_preserves_edits(seed_env):
     call_command("seed_demo")
     soon = Event.objects.get(code="TB-2026-002")
-    # Mutate one event's date and price, delete another, then re-seed.
-    Event.objects.filter(pk=soon.pk).update(
-        date_time=timezone.now() + timedelta(days=30), ticket_price="1.00"
-    )
+    edited_date = timezone.now() + timedelta(days=30)
+    Event.objects.filter(pk=soon.pk).update(date_time=edited_date, ticket_price="1.00")
     Event.objects.filter(code="TB-2026-012").delete()
-    assert Event.objects.count() == 11
+
     call_command("seed_demo")
+
     assert Event.objects.count() == 12
+    assert Event.objects.filter(code="TB-2026-012").exists()
     soon.refresh_from_db()
-    delta = (soon.date_time - timezone.now()).total_seconds()
-    assert 0 < delta < 3 * 3600  # re-anchored to ~2 hours from now
-    assert soon.ticket_price == Decimal("499")
+    assert soon.date_time == edited_date
+    assert soon.ticket_price == Decimal("1.00")
 
 
 @pytest.mark.django_db

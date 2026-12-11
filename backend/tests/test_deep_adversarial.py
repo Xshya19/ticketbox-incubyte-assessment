@@ -137,9 +137,7 @@ def test_book_huge_ticket_count_rejected_without_side_effects(api_client):
     client, _user = _authed_client(api_client, "adv-huge@example.com")
     event = _make_event(seats_available=5, total_seats=5)
 
-    response = client.post(
-        f"{EVENTS_URL}/{event.id}/book", {"tickets": 10**9}, format="json"
-    )
+    response = client.post(f"{EVENTS_URL}/{event.id}/book", {"tickets": 10**9}, format="json")
 
     # PINNING: a count above the seats available is INVALID_TICKET_COUNT
     # (the pre-lock check), not SEATS_UNAVAILABLE — the latter is only
@@ -184,9 +182,7 @@ def test_book_invalid_ticket_values_rejected_without_side_effects(api_client, ti
     client, _user = _authed_client(api_client, "adv-matrix@example.com")
     event = _make_event(seats_available=5, total_seats=5)
 
-    response = client.post(
-        f"{EVENTS_URL}/{event.id}/book", {"tickets": tickets}, format="json"
-    )
+    response = client.post(f"{EVENTS_URL}/{event.id}/book", {"tickets": tickets}, format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "INVALID_TICKET_COUNT"
@@ -360,9 +356,7 @@ def test_book_far_future_event_succeeds(api_client):
 def test_create_price_fractional_cents_string_rejected(api_client):
     client, _user = _authed_client(api_client, "adv-admin1@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(ticket_price="10.999"), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(ticket_price="10.999"), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -373,9 +367,7 @@ def test_create_price_fractional_cents_string_rejected(api_client):
 def test_create_price_fractional_cents_number_rejected(api_client):
     client, _user = _authed_client(api_client, "adv-admin2@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(ticket_price=10.999), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(ticket_price=10.999), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -388,9 +380,7 @@ def test_create_price_at_max_digits_accepted(api_client):
     99999999.99 (8 integer digits)."""
     client, _user = _authed_client(api_client, "adv-admin3@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(ticket_price="99999999.99"), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(ticket_price="99999999.99"), format="json")
 
     assert response.status_code == 201
     assert response.data["ticket_price"] == "99999999.99"
@@ -400,9 +390,7 @@ def test_create_price_at_max_digits_accepted(api_client):
 def test_create_price_above_max_digits_rejected(api_client):
     client, _user = _authed_client(api_client, "adv-admin4@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(ticket_price="100000000.00"), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(ticket_price="100000000.00"), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -414,9 +402,7 @@ def test_create_price_numeric_string_is_coerced(api_client):
     """PINNING (DRF behaviour): a numeric string is a valid decimal."""
     client, _user = _authed_client(api_client, "adv-admin5@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(ticket_price="1500"), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(ticket_price="1500"), format="json")
 
     assert response.status_code == 201
     assert response.data["ticket_price"] == "1500.00"
@@ -426,9 +412,7 @@ def test_create_price_numeric_string_is_coerced(api_client):
 def test_create_price_float_number_accepted(api_client):
     client, _user = _authed_client(api_client, "adv-admin6@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(ticket_price=1500.5), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(ticket_price=1500.5), format="json")
 
     assert response.status_code == 201
     assert response.data["ticket_price"] == "1500.50"
@@ -439,9 +423,7 @@ def test_create_price_float_number_accepted(api_client):
 def test_create_price_bad_values_rejected(api_client, bad_price):
     client, _user = _authed_client(api_client, "adv-admin7@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(ticket_price=bad_price), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(ticket_price=bad_price), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -452,9 +434,7 @@ def test_create_price_bad_values_rejected(api_client, bad_price):
 def test_create_price_one_cent_accepted(api_client):
     client, _user = _authed_client(api_client, "adv-admin8@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(ticket_price="0.01"), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(ticket_price="0.01"), format="json")
 
     assert response.status_code == 201
     assert response.data["ticket_price"] == "0.01"
@@ -469,9 +449,7 @@ def test_create_price_one_cent_accepted(api_client):
 def test_create_seats_at_int32_max_accepted(api_client):
     client, _user = _authed_client(api_client, "adv-admin9@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(seats_available=2147483647), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(seats_available=2147483647), format="json")
 
     assert response.status_code == 201
     assert response.data["seats_available"] == 2147483647
@@ -482,9 +460,7 @@ def test_create_seats_at_int32_max_accepted(api_client):
 def test_create_seats_above_int32_max_rejected(api_client):
     client, _user = _authed_client(api_client, "adv-admin10@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(seats_available=2147483648), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(seats_available=2147483648), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -496,9 +472,7 @@ def test_create_seats_above_int32_max_rejected(api_client):
 def test_create_seats_bad_values_rejected(api_client, bad_seats):
     client, _user = _authed_client(api_client, "adv-admin11@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(seats_available=bad_seats), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(seats_available=bad_seats), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -510,9 +484,7 @@ def test_create_seats_numeric_string_is_rejected(api_client):
     """Seat counts use strict JSON integers across all write endpoints."""
     client, _user = _authed_client(api_client, "adv-admin12@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(seats_available="50"), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(seats_available="50"), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -523,9 +495,7 @@ def test_create_seats_numeric_string_is_rejected(api_client):
 def test_create_seats_one_accepted(api_client):
     client, _user = _authed_client(api_client, "adv-admin13@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(seats_available=1), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(seats_available=1), format="json")
 
     assert response.status_code == 201
     assert response.data["seats_available"] == 1
@@ -539,9 +509,7 @@ def test_add_seats_string_rejected_strictly(api_client):
     client, _user = _authed_client(api_client, "adv-admin14@example.com", "admin")
     event = _make_event(seats_available=10, total_seats=10)
 
-    response = client.post(
-        f"{EVENTS_URL}/{event.id}/add-seats", {"seats": "5"}, format="json"
-    )
+    response = client.post(f"{EVENTS_URL}/{event.id}/add-seats", {"seats": "5"}, format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "INVALID_SEAT_COUNT"
@@ -553,9 +521,7 @@ def test_add_seats_huge_but_valid_increase(api_client):
     client, _user = _authed_client(api_client, "adv-admin15@example.com", "admin")
     event = _make_event(seats_available=10, total_seats=10)
 
-    response = client.post(
-        f"{EVENTS_URL}/{event.id}/add-seats", {"seats": 10**6}, format="json"
-    )
+    response = client.post(f"{EVENTS_URL}/{event.id}/add-seats", {"seats": 10**6}, format="json")
 
     assert response.status_code == 200
     assert response.data["seats_available"] == 1000010
@@ -607,9 +573,7 @@ def test_create_event_30_seconds_ago_accepted_within_grace(api_client):
 
     response = client.post(
         EVENTS_URL,
-        _event_payload(
-            date_time=(timezone.now() - timedelta(seconds=30)).isoformat()
-        ),
+        _event_payload(date_time=(timezone.now() - timedelta(seconds=30)).isoformat()),
         format="json",
     )
 
@@ -623,9 +587,7 @@ def test_create_event_90_seconds_ago_rejected(api_client):
 
     response = client.post(
         EVENTS_URL,
-        _event_payload(
-            date_time=(timezone.now() - timedelta(seconds=90)).isoformat()
-        ),
+        _event_payload(date_time=(timezone.now() - timedelta(seconds=90)).isoformat()),
         format="json",
     )
 
@@ -669,9 +631,7 @@ def test_create_event_date_only_string_is_midnight_utc(api_client):
     """PROBE: a bare ISO date is accepted as midnight UTC."""
     client, _user = _authed_client(api_client, "adv-admin22@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(date_time="2030-06-01"), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(date_time="2030-06-01"), format="json")
 
     assert response.status_code == 201
     assert response.data["date_time"] == "2030-06-01T00:00:00Z"
@@ -703,9 +663,7 @@ def test_create_event_z_and_offset_are_the_same_instant(api_client):
 def test_create_event_bad_datetime_strings_rejected(api_client, bad_date):
     client, _user = _authed_client(api_client, "adv-admin24@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(date_time=bad_date), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(date_time=bad_date), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -716,9 +674,7 @@ def test_create_event_bad_datetime_strings_rejected(api_client, bad_date):
 def test_create_event_null_datetime_rejected(api_client):
     client, _user = _authed_client(api_client, "adv-admin25@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(date_time=None), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(date_time=None), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -768,27 +724,48 @@ def test_update_event_date_90_seconds_ago_rejected(api_client):
 
 def _seed_matrix():
     _make_event(
-        "MX-ROCK", days=10, name="Rock Night Live", venue="Town Hall, Bhuj",
+        "MX-ROCK",
+        days=10,
+        name="Rock Night Live",
+        venue="Town Hall, Bhuj",
         ticket_price="1500.00",
     )
     _make_event(
-        "MX-JAZZ", days=20, name="Jazz Evening", venue="Riverfront Hall",
+        "MX-JAZZ",
+        days=20,
+        name="Jazz Evening",
+        venue="Riverfront Hall",
         ticket_price="800.00",
     )
     _make_event(
-        "MX-TECH", days=30, name="Tech Conference 2026", venue="Convention Centre",
-        category="conference", ticket_price="2500.00",
+        "MX-TECH",
+        days=30,
+        name="Tech Conference 2026",
+        venue="Convention Centre",
+        category="conference",
+        ticket_price="2500.00",
     )
     _make_event(
-        "MX-FOOT", days=40, name="Football Derby", venue="City Stadium",
-        category="sports", ticket_price="300.00",
+        "MX-FOOT",
+        days=40,
+        name="Football Derby",
+        venue="City Stadium",
+        category="sports",
+        ticket_price="300.00",
     )
     _make_event(
-        "MX-FREE", days=15, name="Free Community Yoga", venue="City Park",
-        category="other", ticket_price="0.00",
+        "MX-FREE",
+        days=15,
+        name="Free Community Yoga",
+        venue="City Park",
+        category="other",
+        ticket_price="0.00",
     )
     _make_event(
-        "MX-PAST", days=-5, name="Old Rock Festival", venue="Town Hall, Bhuj",
+        "MX-PAST",
+        days=-5,
+        name="Old Rock Festival",
+        venue="Town Hall, Bhuj",
         ticket_price="500.00",
     )
 
@@ -842,9 +819,7 @@ def test_search_category_and_price_bounds(api_client):
     client, _user = _authed_client(api_client, "adv-search3@example.com")
     _seed_matrix()
 
-    response = client.get(
-        SEARCH_URL, {"category": "concert", "min_price": "1000"}
-    )
+    response = client.get(SEARCH_URL, {"category": "concert", "min_price": "1000"})
 
     assert _search_codes(response) == ["MX-ROCK"]
 
@@ -884,9 +859,7 @@ def test_search_date_from_equals_date_to_is_one_inclusive_day(api_client):
     client, _user = _authed_client(api_client, "adv-search6@example.com")
     _seed_matrix()
 
-    response = client.get(
-        SEARCH_URL, {"date_from": _date(10), "date_to": _date(10)}
-    )
+    response = client.get(SEARCH_URL, {"date_from": _date(10), "date_to": _date(10)})
 
     assert _search_codes(response) == ["MX-ROCK"]
 
@@ -896,9 +869,7 @@ def test_search_date_range_inclusive_bounds(api_client):
     client, _user = _authed_client(api_client, "adv-search7@example.com")
     _seed_matrix()
 
-    response = client.get(
-        SEARCH_URL, {"date_from": _date(10), "date_to": _date(20)}
-    )
+    response = client.get(SEARCH_URL, {"date_from": _date(10), "date_to": _date(20)})
 
     assert _search_codes(response) == ["MX-ROCK", "MX-FREE", "MX-JAZZ"]
 
@@ -1300,9 +1271,7 @@ def test_create_name_250_chars_rejected(api_client):
     """§9 E34: names are capped at 200 chars."""
     client, _user = _authed_client(api_client, "adv-uni1@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(name="N" * 250), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(name="N" * 250), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -1313,9 +1282,7 @@ def test_create_name_250_chars_rejected(api_client):
 def test_create_name_200_chars_accepted(api_client):
     client, _user = _authed_client(api_client, "adv-uni2@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(name="N" * 200), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(name="N" * 200), format="json")
 
     assert response.status_code == 201
 
@@ -1324,9 +1291,7 @@ def test_create_name_200_chars_accepted(api_client):
 def test_create_name_201_chars_rejected(api_client):
     client, _user = _authed_client(api_client, "adv-uni3@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(name="N" * 201), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(name="N" * 201), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -1358,9 +1323,7 @@ def test_create_name_2_chars_accepted(api_client):
 def test_create_venue_250_chars_rejected(api_client):
     client, _user = _authed_client(api_client, "adv-uni6@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(venue="V" * 250), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(venue="V" * 250), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -1373,9 +1336,7 @@ def test_create_name_with_emoji_accepted_and_searchable(api_client):
     client, user_client = _authed_client(api_client, "adv-uni7@example.com", "admin")
     name = "Rock Night 🎸🔥 Live"
 
-    created = client.post(
-        EVENTS_URL, _event_payload(code="ADV-EMOJI", name=name), format="json"
-    )
+    created = client.post(EVENTS_URL, _event_payload(code="ADV-EMOJI", name=name), format="json")
     assert created.status_code == 201
     assert created.data["name"] == name
 
@@ -1402,9 +1363,7 @@ def test_create_code_with_emoji_rejected(api_client):
     """A11: codes are ^[A-Z0-9-]{3,20}$ — emoji is not in the set."""
     client, _user = _authed_client(api_client, "adv-uni9@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(code="ROCK🎸"), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(code="ROCK🎸"), format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -1479,9 +1438,7 @@ def test_create_extra_unknown_field_is_ignored(api_client):
     DRF ignores them."""
     client, _user = _authed_client(api_client, "adv-extra1@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(surprise_field="hello"), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(surprise_field="hello"), format="json")
 
     assert response.status_code == 201
 
@@ -1492,9 +1449,7 @@ def test_create_total_seats_is_read_only_and_ignored(api_client):
     creation; a client-supplied value must not stick."""
     client, _user = _authed_client(api_client, "adv-extra2@example.com", "admin")
 
-    response = client.post(
-        EVENTS_URL, _event_payload(total_seats=999), format="json"
-    )
+    response = client.post(EVENTS_URL, _event_payload(total_seats=999), format="json")
 
     assert response.status_code == 201
     assert response.data["total_seats"] == 50
@@ -1507,9 +1462,7 @@ def test_update_missing_field_rejected_full_update(api_client):
     client, _user = _authed_client(api_client, "adv-miss2@example.com", "admin")
     event = _make_event(code="ADV-PUT1", days=30)
 
-    response = client.put(
-        f"{EVENTS_URL}/{event.id}", {"name": "Only A Name"}, format="json"
-    )
+    response = client.put(f"{EVENTS_URL}/{event.id}", {"name": "Only A Name"}, format="json")
 
     assert response.status_code == 400
     assert _error(response)["code"] == "VALIDATION_ERROR"
@@ -1540,9 +1493,7 @@ def test_patch_event_detail_is_not_allowed(api_client):
     client, _user = _authed_client(api_client, "adv-patch@example.com", "admin")
     event = _make_event(code="ADV-PATCH", days=30)
 
-    response = client.patch(
-        f"{EVENTS_URL}/{event.id}", {"name": "Patched Name"}, format="json"
-    )
+    response = client.patch(f"{EVENTS_URL}/{event.id}", {"name": "Patched Name"}, format="json")
 
     assert response.status_code == 405
     assert _error(response)["code"] == "METHOD_NOT_ALLOWED"
@@ -1579,9 +1530,7 @@ def test_add_seats_extra_unknown_field_is_ignored(api_client):
 @pytest.mark.django_db
 @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"])
 def test_unknown_route_post_returns_not_found_envelope(api_client):
-    response = api_client.post(
-        "/api/definitely-not-a-route", {"x": 1}, format="json"
-    )
+    response = api_client.post("/api/definitely-not-a-route", {"x": 1}, format="json")
 
     assert response.status_code == 404
     assert response.json() == {

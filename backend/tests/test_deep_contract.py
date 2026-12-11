@@ -53,19 +53,36 @@ SEARCH_URL = "/api/events/search"
 BOOKINGS_ME_URL = "/api/bookings/me"
 
 EVENT_FIELDS = {
-    "id", "code", "name", "venue", "category", "date_time",
-    "ticket_price", "seats_available", "total_seats",
-    "is_sold_out", "has_started", "is_bookable", "created_at",
+    "id",
+    "code",
+    "name",
+    "venue",
+    "category",
+    "date_time",
+    "ticket_price",
+    "seats_available",
+    "total_seats",
+    "is_sold_out",
+    "has_started",
+    "is_bookable",
+    "created_at",
 }
 BOOKING_FIELDS = {
-    "id", "event", "tickets", "total_price", "status",
-    "booked_at", "cancelled_at", "can_cancel",
+    "id",
+    "event",
+    "tickets",
+    "total_price",
+    "status",
+    "booked_at",
+    "cancelled_at",
+    "can_cancel",
 }
 BOOKING_EVENT_FIELDS = {"id", "code", "name", "venue", "date_time"}
 USER_FIELDS = {"id", "email", "full_name", "role"}
 
 
 # ---------------------------------------------------------------- helpers
+
 
 def _make_user(email, role="user"):
     user = get_user_model().objects.create_user(
@@ -159,6 +176,7 @@ def _assert_page_envelope(response, status=200):
 
 
 # ---------------------------------------------------------------- §5.1 auth
+
 
 @pytest.mark.django_db
 def test_register_success_exact_shape_and_types(api_client):
@@ -335,6 +353,7 @@ def test_refresh_expired_refresh_token_is_401_invalid_token(api_client):
 
 # ---------------------------------------------------------------- §5.2 events: create
 
+
 @pytest.mark.django_db
 def test_create_event_success_exact_field_set_and_types(api_client):
     client, _user, _t = _client_for(api_client, "admin@example.com", "admin")
@@ -486,6 +505,7 @@ def test_create_event_malformed_token_is_401_invalid_token(api_client):
 
 
 # ---------------------------------------------------------------- §5.2 events: list/detail/search
+
 
 @pytest.mark.django_db
 def test_list_envelope_exact_keys_and_default_page_size(api_client):
@@ -648,13 +668,15 @@ def test_search_unauthenticated_is_401_invalid_token(api_client):
 
 # ---------------------------------------------------------------- §5.2 events: update/delete
 
+
 @pytest.mark.django_db
 def test_update_success_exact_field_set(api_client):
     client, _u, _t = _client_for(api_client, "admin@example.com", "admin")
     event = _make_event()
 
     response = client.put(
-        f"{EVENTS_URL}/{event.id}", _event_payload(code="ROCK26", name="Rock Night Two"),
+        f"{EVENTS_URL}/{event.id}",
+        _event_payload(code="ROCK26", name="Rock Night Two"),
         format="json",
     )
 
@@ -670,9 +692,7 @@ def test_update_duplicate_code_is_event_code_exists_with_details(api_client):
     _make_event(code="ROCK25")
     other = _make_event(code="JAZZ25")
 
-    response = client.put(
-        f"{EVENTS_URL}/{other.id}", _event_payload(code="ROCK25"), format="json"
-    )
+    response = client.put(f"{EVENTS_URL}/{other.id}", _event_payload(code="ROCK25"), format="json")
 
     _assert_error(response, 400, "EVENT_CODE_EXISTS", details_keys={"code"})
 
@@ -790,6 +810,7 @@ def test_delete_unauthenticated_is_401_invalid_token(api_client):
 
 
 # ---------------------------------------------------------------- §5.2 book
+
 
 @pytest.mark.django_db
 def test_book_success_exact_booking_shape_no_user_field(api_client):
@@ -1032,6 +1053,7 @@ def test_race_loser_for_last_seat_is_seats_unavailable():
 
 # ---------------------------------------------------------------- §5.2 add-seats
 
+
 @pytest.mark.django_db
 def test_add_seats_success_exact_event_shape_both_counts_increase(api_client):
     client, _u, _t = _client_for(api_client, "admin@example.com", "admin")
@@ -1149,6 +1171,7 @@ def test_add_seats_unauthenticated_is_401_invalid_token(api_client):
 
 
 # ---------------------------------------------------------------- §5.3 bookings: me + cancel
+
 
 @pytest.mark.django_db
 def test_my_bookings_envelope_newest_first_only_own_includes_cancelled(api_client):
@@ -1315,6 +1338,7 @@ def test_cancelled_booking_can_be_rebooked_and_seats_math_holds(api_client):
 
 # ------------------------------ auth on every protected route
 
+
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "method,url",
@@ -1357,6 +1381,7 @@ def test_every_admin_route_rejects_non_admin_with_403(api_client, method, url_te
 
 
 # ---------------------------------------------------------------- §5.4 unknown routes / methods
+
 
 @pytest.mark.django_db
 @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"])
@@ -1459,9 +1484,7 @@ def test_malformed_json_body_is_400_envelope(api_client):
     # UNPINNED: §5.4 has no code for unparseable JSON. Observed
     # behaviour is documented: DRF's ParseError surfaces as
     # VALIDATION_ERROR in the same envelope (never a bare 500 / HTML).
-    response = api_client.post(
-        REGISTER_URL, b"{not json", content_type="application/json"
-    )
+    response = api_client.post(REGISTER_URL, b"{not json", content_type="application/json")
 
     assert response.status_code == 400
     error = _assert_error(response, 400, "VALIDATION_ERROR")

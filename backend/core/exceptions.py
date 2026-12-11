@@ -76,9 +76,7 @@ def ticketbox_exception_handler(exc, context):
             400,
         )
     if isinstance(exc, (ParseError, UnsupportedMediaType)):
-        return error_response(
-            "VALIDATION_ERROR", VALIDATION_FAILED_MESSAGE, status=exc.status_code
-        )
+        return error_response("VALIDATION_ERROR", VALIDATION_FAILED_MESSAGE, status=exc.status_code)
     if isinstance(exc, (NotAuthenticated, AuthenticationFailed)):
         return error_response("INVALID_TOKEN", INVALID_TOKEN_MESSAGE, status=401)
     if isinstance(exc, PermissionDenied):

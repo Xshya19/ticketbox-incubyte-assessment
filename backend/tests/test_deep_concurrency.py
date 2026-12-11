@@ -79,9 +79,7 @@ def _book_one(args):
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         barrier.wait(timeout=60)
-        response = client.post(
-            f"/api/events/{event_id}/book", {"tickets": tickets}, format="json"
-        )
+        response = client.post(f"/api/events/{event_id}/book", {"tickets": tickets}, format="json")
         return response.status_code, _err_code(response)
     finally:
         connection.close()
@@ -109,9 +107,7 @@ def _add_seats_one(args):
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         barrier.wait(timeout=60)
-        response = client.post(
-            f"/api/events/{event_id}/add-seats", {"seats": seats}, format="json"
-        )
+        response = client.post(f"/api/events/{event_id}/add-seats", {"seats": seats}, format="json")
         return response.status_code, _err_code(response)
     finally:
         connection.close()
@@ -146,9 +142,7 @@ def _create_event_one(args):
 def _run_bookings(event, count, tickets=1):
     """Fire ``count`` parallel bookings of ``tickets`` each at ``event``."""
     tag = _uniq("racer")
-    tokens = [
-        issue_tokens(_make_user(f"{tag}-{i}@example.com"))["access"] for i in range(count)
-    ]
+    tokens = [issue_tokens(_make_user(f"{tag}-{i}@example.com"))["access"] for i in range(count)]
     barrier = threading.Barrier(count)
     args = [(token, event.id, tickets, barrier) for token in tokens]
     with ThreadPoolExecutor(max_workers=count) as pool:
@@ -159,8 +153,7 @@ def _check_proof(results, count, seats):
     """Check seat conservation; late workers may observe sold-out state."""
     successes = [r for r in results if r[0] == 201]
     failures = [
-        r for r in results
-        if r[0] == 400 and r[1] in {"SEATS_UNAVAILABLE", "INVALID_TICKET_COUNT"}
+        r for r in results if r[0] == 400 and r[1] in {"SEATS_UNAVAILABLE", "INVALID_TICKET_COUNT"}
     ]
     assert len(successes) == seats, f"successes={len(successes)} results={results}"
     assert len(failures) == count - seats, f"booking failures={len(failures)} results={results}"
@@ -189,7 +182,8 @@ def test_proof_repeated_twenty_times():
         unavailable = sum(1 for r in results if r[1] == "SEATS_UNAVAILABLE")
         invalid = sum(1 for r in results if r[1] == "INVALID_TICKET_COUNT")
         other = [
-            r for r in results
+            r
+            for r in results
             if r[0] != 201 and r[1] not in {"SEATS_UNAVAILABLE", "INVALID_TICKET_COUNT"}
         ]
         event.refresh_from_db()
@@ -266,9 +260,7 @@ def _mixed_booking_cancel_iteration():
     booking_id = resp.data["id"]
 
     tag = _uniq("mixer")
-    book_tokens = [
-        issue_tokens(_make_user(f"{tag}-{i}@example.com"))["access"] for i in range(5)
-    ]
+    book_tokens = [issue_tokens(_make_user(f"{tag}-{i}@example.com"))["access"] for i in range(5)]
     barrier = threading.Barrier(6)
     book_args = [(t, event.id, 1, barrier) for t in book_tokens]
     cancel_args = [(owner_token, booking_id, barrier)]
@@ -306,9 +298,9 @@ def test_mixed_booking_and_cancel_seats_math_consistent():
         assert out["seats"] + out["confirmed_tickets"] == 5, (
             f"iter {iteration}: seats + confirmed != 5: {out}"
         )
-        assert out["booking_rows"] == 1 + sum(
-            1 for r in out["book_results"] if r[0] == 201
-        ), f"iter {iteration}: row count mismatch: {out}"
+        assert out["booking_rows"] == 1 + sum(1 for r in out["book_results"] if r[0] == 201), (
+            f"iter {iteration}: row count mismatch: {out}"
+        )
         # Every booking failure must be the race code, never anything else.
         bad = [r for r in out["book_results"] if r[0] != 201 and r[1] != "SEATS_UNAVAILABLE"]
         assert not bad, f"iter {iteration}: unexpected booking codes {bad}: {out}"
@@ -343,9 +335,7 @@ def test_double_cancel_race_exactly_one_succeeds():
             f"iter {iteration}: cancel statuses {results}"
         )
         loser = next(r for r in results if r[0] == 400)
-        assert loser[1] == "BOOKING_ALREADY_CANCELLED", (
-            f"iter {iteration}: loser code {loser}"
-        )
+        assert loser[1] == "BOOKING_ALREADY_CANCELLED", f"iter {iteration}: loser code {loser}"
         event.refresh_from_db()
         assert event.seats_available == 5, (
             f"iter {iteration}: seats={event.seats_available} (expected 5: "
@@ -385,16 +375,12 @@ def test_cancel_then_rebook_race_no_oversell():
         ]
         barrier = threading.Barrier(6)
         with ThreadPoolExecutor(max_workers=6) as pool:
-            book_futures = [
-                pool.submit(_book_one, (t, event.id, 1, barrier)) for t in book_tokens
-            ]
+            book_futures = [pool.submit(_book_one, (t, event.id, 1, barrier)) for t in book_tokens]
             cancel_future = pool.submit(_cancel_one, (owner_token, booking_id, barrier))
             book_results = [f.result() for f in book_futures]
             cancel_result = cancel_future.result()
 
-        assert cancel_result == (200, None), (
-            f"iter {iteration}: cancel={cancel_result}"
-        )
+        assert cancel_result == (200, None), f"iter {iteration}: cancel={cancel_result}"
         event.refresh_from_db()
         confirmed = Booking.objects.filter(event=event, status="confirmed")
         confirmed_tickets = sum(b.tickets for b in confirmed)
@@ -405,7 +391,8 @@ def test_cancel_then_rebook_race_no_oversell():
         )
         assert confirmed_tickets <= 5, f"iter {iteration}: oversold: {confirmed_tickets}"
         bad = [
-            r for r in book_results
+            r
+            for r in book_results
             if r[0] != 201 and r[1] not in {"SEATS_UNAVAILABLE", "INVALID_TICKET_COUNT"}
         ]
         assert not bad, f"iter {iteration}: unexpected booking codes {bad}"
@@ -460,12 +447,9 @@ def test_concurrent_add_seats_and_booking_seats_math_consistent():
         ]
         barrier = threading.Barrier(8)
         with ThreadPoolExecutor(max_workers=8) as pool:
-            book_futures = [
-                pool.submit(_book_one, (t, event.id, 1, barrier)) for t in book_tokens
-            ]
+            book_futures = [pool.submit(_book_one, (t, event.id, 1, barrier)) for t in book_tokens]
             add_futures = [
-                pool.submit(_add_seats_one, (t, event.id, 10, barrier))
-                for t in admin_tokens
+                pool.submit(_add_seats_one, (t, event.id, 10, barrier)) for t in admin_tokens
             ]
             book_results = [f.result() for f in book_futures]
             add_results = [f.result() for f in add_futures]

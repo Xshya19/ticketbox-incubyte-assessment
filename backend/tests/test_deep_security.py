@@ -41,7 +41,7 @@ DISALLOWED_ORIGIN = "http://evil.example.com"
 
 LEAK_MARKERS = (
     "Traceback",
-    "File \"",
+    'File "',
     "django/db",
     "psycopg",
     "SELECT ",
@@ -212,9 +212,7 @@ def test_event_delete_by_non_admin_is_forbidden(api_client):
 @pytest.mark.django_db
 def test_event_book_nonexistent_uuid_is_event_not_found(api_client):
     client, _ = _authed(api_client, "booknf@example.com")
-    response = client.post(
-        f"{EVENTS_URL}/{uuid.uuid4()}/book", {"tickets": 1}, format="json"
-    )
+    response = client.post(f"{EVENTS_URL}/{uuid.uuid4()}/book", {"tickets": 1}, format="json")
     assert response.status_code == 404
     assert response.data["error"]["code"] == "EVENT_NOT_FOUND"
 
@@ -222,9 +220,7 @@ def test_event_book_nonexistent_uuid_is_event_not_found(api_client):
 @pytest.mark.django_db
 def test_event_add_seats_nonexistent_uuid_is_event_not_found(api_client):
     client, _ = _authed(api_client, "addnf@example.com", role="admin")
-    response = client.post(
-        f"{EVENTS_URL}/{uuid.uuid4()}/add-seats", {"seats": 5}, format="json"
-    )
+    response = client.post(f"{EVENTS_URL}/{uuid.uuid4()}/add-seats", {"seats": 5}, format="json")
     assert response.status_code == 404
     assert response.data["error"]["code"] == "EVENT_NOT_FOUND"
 
@@ -475,7 +471,7 @@ SQLI_PAYLOADS = [
     "_",
     "%%",
     "\\",
-    "\" OR \"1\"=\"1",
+    '" OR "1"="1',
     "Rock%' OR 'x'='x",
     "1; SELECT * FROM accounts_customuser",
     "Robert'); DROP TABLE events_event;--",

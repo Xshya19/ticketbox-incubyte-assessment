@@ -16,18 +16,22 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 DEBUG = os.environ.get("DEBUG", "True") == "True"
 
+DEV_SECRET_KEY = "django-insecure-dev-only-change-me-in-production"
 # The dev-default SECRET_KEY is usable only when DEBUG is True (local
-# dev). In production (DEBUG=False) a SECRET_KEY must come from the
-# environment — starting without one fails fast instead of silently
-# running with an insecure, publicly known key. The raise is exercised
-# by backend/tests/test_settings_security.py via a subprocess, so it is
-# invisible to in-process coverage measurement.
+# dev). In production (DEBUG=False) a fresh value must come from the
+# environment — starting without one or with the public example key
+# fails fast. The raise is exercised by backend/tests/test_settings_security.py
+# via a subprocess, so it is invisible to in-process coverage measurement.
 SECRET_KEY = os.environ.get("SECRET_KEY")
 # .strip(): a whitespace-only SECRET_KEY (" ") is truthy and used to
 # pass this check; it is no key at all.
-if not DEBUG and not (SECRET_KEY or "").strip():  # pragma: no cover - subprocess-tested
-    raise ImproperlyConfigured("SECRET_KEY must be set in the environment when DEBUG is False.")
-SECRET_KEY = SECRET_KEY or "django-insecure-dev-only-change-me-in-production"
+if not DEBUG and (
+    not (SECRET_KEY or "").strip() or (SECRET_KEY or "").strip() == DEV_SECRET_KEY
+):  # pragma: no cover - subprocess-tested
+    raise ImproperlyConfigured(
+        "SECRET_KEY must be set to a fresh, non-default value when DEBUG is False."
+    )
+SECRET_KEY = SECRET_KEY or DEV_SECRET_KEY
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -102,7 +106,10 @@ DATABASES = {
     )
 }
 # pytest-django runs tests against this database, never the dev database.
-DATABASES["default"]["TEST"] = {"NAME": "ticketbox_test"}
+# The test database name can be overridden per agent (TICKETBOX_TEST_DB)
+# so parallel test runs do not share one test database. Default is the
+# single shared name used by CI and by every documented command.
+DATABASES["default"]["TEST"] = {"NAME": os.environ.get("TICKETBOX_TEST_DB", "ticketbox_test")}
 
 AUTH_PASSWORD_VALIDATORS = [
     {

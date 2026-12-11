@@ -39,6 +39,7 @@ ME_URL = "/api/bookings/me"
 
 # ---------------------------------------------------------------- helpers
 
+
 def _make_user(email, role="user", password="Passw0rd!"):
     user = get_user_model().objects.create_user(
         email=email, full_name="Test User", password=password
@@ -132,6 +133,7 @@ def _err(response):
 
 # ------------------------------------------------------- expired / malformed JWTs
 
+
 @pytest.mark.django_db
 def test_expired_access_token_rejected_on_events_list(api_client):
     user = _make_user("exp1@example.com")
@@ -199,9 +201,7 @@ def test_expired_access_token_rejected_on_admin_endpoint(api_client):
         ),
         (
             "unknown-user-id",
-            lambda user, valid: _encode_with_secret(
-                {**_payload_of(valid), "user_id": 999999}
-            ),
+            lambda user, valid: _encode_with_secret({**_payload_of(valid), "user_id": 999999}),
         ),
         (
             "missing-user-id-claim",
@@ -279,6 +279,7 @@ def test_token_in_query_param_does_not_authenticate(api_client):
 
 # ------------------------------------------------------- missing token, every endpoint
 
+
 @pytest.mark.django_db
 def test_missing_token_on_every_protected_endpoint(api_client):
     """No-token request to every protected route -> 401 INVALID_TOKEN."""
@@ -302,8 +303,10 @@ def test_missing_token_on_every_protected_endpoint(api_client):
     for method, url in cases:
         body = {}
         if method in ("post", "put", "patch"):
-            body = _event_payload() if "book" not in url and "cancel" not in url else (
-                {"tickets": 1} if "book" in url else {}
+            body = (
+                _event_payload()
+                if "book" not in url and "cancel" not in url
+                else ({"tickets": 1} if "book" in url else {})
             )
             if "add-seats" in url:
                 body = {"seats": 5}
@@ -313,6 +316,7 @@ def test_missing_token_on_every_protected_endpoint(api_client):
 
 
 # ------------------------------------------------------- refresh tokens
+
 
 @pytest.mark.django_db
 def test_refresh_with_expired_refresh_token(api_client):
@@ -332,8 +336,10 @@ def test_refresh_with_expired_refresh_token(api_client):
     [
         ("garbage", lambda user, valid: "not-a-token"),
         ("truncated", lambda user, valid: valid[: len(valid) // 2]),
-        ("wrong-secret", lambda user, valid: _encode_with_secret(
-            _payload_of(valid), secret="wrong-secret")),
+        (
+            "wrong-secret",
+            lambda user, valid: _encode_with_secret(_payload_of(valid), secret="wrong-secret"),
+        ),
         ("two-parts", lambda user, valid: ".".join(valid.split(".")[:2])),
     ],
 )
@@ -341,9 +347,7 @@ def test_refresh_with_malformed_refresh_token(api_client, label, make_refresh):
     user = _make_user(f"refresh-malformed-{label}@example.com")
     valid = str(RefreshToken.for_user(user))
 
-    response = api_client.post(
-        REFRESH_URL, {"refresh": make_refresh(user, valid)}, format="json"
-    )
+    response = api_client.post(REFRESH_URL, {"refresh": make_refresh(user, valid)}, format="json")
 
     assert response.status_code == 401, (label, response.data)
     assert _err(response)["code"] == "INVALID_TOKEN", label
@@ -387,6 +391,7 @@ def test_refresh_after_user_deleted_is_rejected(api_client):
 
 
 # ------------------------------------------------------- tokens for deleted / inactive users
+
 
 @pytest.mark.django_db
 def test_access_token_for_deleted_user_is_rejected(api_client):
@@ -432,6 +437,7 @@ def test_deleted_user_bookings_are_gone_and_others_unaffected(api_client):
 
 
 # ------------------------------------------------------- cross-user booking access
+
 
 @pytest.mark.django_db
 def test_my_bookings_scoped_to_caller_only(api_client):
@@ -511,6 +517,7 @@ def test_user_cannot_cancel_booking_by_guessing_id_after_it_is_cancelled(api_cli
 
 # ------------------------------------------------------- non-admin on admin endpoints
 
+
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "method,url_fn,body_fn",
@@ -521,9 +528,7 @@ def test_user_cannot_cancel_booking_by_guessing_id_after_it_is_cancelled(api_cli
         ("post", lambda eid: f"{EVENTS_URL}/{eid}/add-seats", lambda: {"seats": 50}),
     ],
 )
-def test_non_admin_forbidden_on_every_admin_endpoint(
-    api_client, method, url_fn, body_fn
-):
+def test_non_admin_forbidden_on_every_admin_endpoint(api_client, method, url_fn, body_fn):
     event = _event()
     client, _user, _t = _authed(api_client, "nonadmin@example.com", role="user")
     seats_before = Event.objects.get(id=event.id).seats_available
@@ -598,6 +603,7 @@ def test_no_http_make_admin_endpoint(api_client, path):
 
 # ------------------------------------------------------- admin on user endpoints
 
+
 @pytest.mark.django_db
 def test_admin_can_book_as_a_user(api_client):
     event = _event()
@@ -640,6 +646,7 @@ def test_admin_can_cancel_own_booking(api_client):
 
 
 # ------------------------------------------------------- role changes vs issued tokens
+
 
 @pytest.mark.django_db
 def test_old_token_gains_admin_after_promotion(api_client):
@@ -771,6 +778,7 @@ def test_refreshed_access_token_role_claim_matches_db_after_promotion(api_client
 
 # ------------------------------------------------------- register: role field variations
 
+
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "role_value", ["admin", "ADMIN", "Admin", "superuser", "staff", 123, ["admin"]]
@@ -798,6 +806,7 @@ def test_login_payload_role_field_is_ignored(api_client):
 
 
 # ------------------------------------------------------- login case sensitivity
+
 
 @pytest.mark.django_db
 def test_login_with_uppercase_email_succeeds(api_client):
@@ -845,6 +854,7 @@ def test_login_rejects_empty_password(api_client):
 
 
 # ------------------------------------------------------- password edge cases
+
 
 @pytest.mark.django_db
 def test_password_exactly_8_chars_with_letter_and_digit_accepted(api_client):
@@ -921,6 +931,7 @@ def test_register_rejects_mismatched_passwords_differing_only_by_space(api_clien
 
 
 # ------------------------------------------------------- duplicate registration races
+
 
 @pytest.mark.django_db(transaction=True)
 def test_parallel_duplicate_registration_exactly_one_201():

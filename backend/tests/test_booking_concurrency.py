@@ -87,7 +87,11 @@ def test_ten_parallel_bookings_for_five_seats_exactly_five_succeed():
     results = _run_parallel_bookings(event, count=10)
 
     successes = [r for r in results if r[0] == 201]
-    failures = [r for r in results if r[0] == 400 and r[1] == "SEATS_UNAVAILABLE"]
+    # A worker can reach its first read after the other five have booked the seats.
+    # The synchronized test in test_deep_concurrency pins the lock-loser code.
+    failures = [
+        r for r in results if r[0] == 400 and r[1] in {"SEATS_UNAVAILABLE", "INVALID_TICKET_COUNT"}
+    ]
     assert len(successes) == 5
     assert len(failures) == 5
     event.refresh_from_db()
