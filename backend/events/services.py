@@ -241,7 +241,9 @@ def add_seats(*, event, seats):
             current.seats_available + seats > MAX_DATABASE_INTEGER
             or current.total_seats + seats > MAX_DATABASE_INTEGER
         ):
-            raise DomainError("INVALID_SEAT_COUNT", "Adding these seats exceeds the supported limit.")
+            raise DomainError(
+                "INVALID_SEAT_COUNT", "Adding these seats exceeds the supported limit."
+            )
         Event.objects.filter(pk=current.pk).update(
             seats_available=models.F("seats_available") + seats,
             total_seats=models.F("total_seats") + seats,

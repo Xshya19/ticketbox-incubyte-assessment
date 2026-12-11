@@ -25,7 +25,7 @@ class BookingSerializer(serializers.ModelSerializer):
     """Booking representation (§5.3). All fields read-only."""
 
     event = BookingEventSerializer(read_only=True)
-    total_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    total_price = serializers.DecimalField(max_digits=20, decimal_places=2, read_only=True)
     can_cancel = serializers.ReadOnlyField()
 
     class Meta:

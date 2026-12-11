@@ -30,7 +30,9 @@ class Booking(models.Model):
         related_name="bookings",
     )
     tickets = models.PositiveIntegerField()
-    total_price = models.DecimalField(max_digits=10, decimal_places=2)
+    # Supports the largest event price (NUMERIC(10,2)) multiplied by
+    # the largest supported event capacity (a signed 32-bit integer).
+    total_price = models.DecimalField(max_digits=20, decimal_places=2)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.CONFIRMED)
     booked_at = models.DateTimeField(auto_now_add=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
