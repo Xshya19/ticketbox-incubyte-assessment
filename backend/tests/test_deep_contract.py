@@ -920,16 +920,14 @@ def test_book_past_event_is_event_started_no_details(api_client):
 
 @pytest.mark.django_db
 def test_book_past_event_with_zero_tickets_reports_ticket_count_first(api_client):
-    # UNPINNED: the plan pins each code but not their precedence when
-    # both apply. Observed: the ticket-count check runs before the
-    # started check (service pre-lock read), so INVALID_TICKET_COUNT
-    # wins. Documented here so the fix wave can confirm or change it.
+    # Serializer validation runs before the event-started check, so the
+    # field-level ticket error wins.
     client, _u, _t = _client_for(api_client, "booker@example.com")
     event = _make_event(days=-1, seats_available=5, total_seats=5)
 
     response = _book(client, event, tickets=0)
 
-    _assert_error(response, 400, "INVALID_TICKET_COUNT")
+    _assert_error(response, 400, "INVALID_TICKET_COUNT", details_keys={"tickets"})
 
 
 @pytest.mark.django_db
