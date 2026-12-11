@@ -7,6 +7,8 @@ one past event (which the list endpoint hides).
 """
 
 from collections import Counter
+from datetime import timedelta
+from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -14,7 +16,10 @@ from django.core.management import CommandError, call_command
 from django.test import override_settings
 from django.utils import timezone
 
+from bookings.models import Booking
+from bookings.services import book_tickets
 from events.models import Event
+from events.services import update_event
 
 ADMIN_EMAIL = "admin@ticketbox.dev"
 ADMIN_PASSWORD = "Admin@123"
@@ -84,6 +89,46 @@ def test_seed_is_idempotent(seed_env):
 
     assert Event.objects.count() == 12
     assert get_user_model().objects.filter(email=ADMIN_EMAIL).count() == 1
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_seed_preserves_booked_event_on_second_run(seed_env):
+    call_command("seed_demo")
+    event = Event.objects.get(code="TB-2026-002")
+    edited_date = timezone.now() + timedelta(days=7)
+    update_event(
+        event,
+        name="Rescheduled concert",
+        venue="New venue",
+        date_time=edited_date,
+        ticket_price=Decimal("125.50"),
+        seats_available=195,
+    )
+    user = get_user_model().objects.create_user(
+        email="seed-booker@example.com", full_name="Demo Booker", password="UserPass1"
+    )
+    booking = book_tickets(user=user, event_id=event.pk, tickets=2)
+    other_event = Event.objects.get(code="TB-2026-003")
+    original_date = other_event.date_time
+
+    call_command("seed_demo")
+
+    event.refresh_from_db()
+    other_event.refresh_from_db()
+    booking.refresh_from_db()
+    assert event.seats_available == 193
+    assert event.total_seats == 815
+    assert event.name == "Rescheduled concert"
+    assert event.venue == "New venue"
+    assert event.date_time == edited_date
+    assert event.ticket_price == Decimal("125.50")
+    assert other_event.date_time == original_date
+    assert booking.event_id == event.pk
+    assert booking.user_id == user.pk
+    assert booking.status == Booking.Status.CONFIRMED
+    assert booking.tickets == 2
+    assert booking.total_price == Decimal("251.00")
 
 
 @pytest.mark.django_db

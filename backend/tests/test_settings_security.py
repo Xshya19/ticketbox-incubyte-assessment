@@ -45,6 +45,17 @@ def test_production_with_empty_secret_key_fails_fast():
     assert "SECRET_KEY" in result.stderr
 
 
+def test_production_with_public_development_secret_key_fails_fast():
+    result = _run_check(
+        {
+            "DEBUG": "False",
+            "SECRET_KEY": "django-insecure-dev-only-change-me-in-production",
+        }
+    )
+    assert result.returncode != 0
+    assert "SECRET_KEY" in result.stderr
+
+
 def test_production_with_secret_key_starts():
     result = _run_check({"DEBUG": "False", "SECRET_KEY": "test-only-long-random-secret-key"})
     assert result.returncode == 0, result.stderr
