@@ -484,17 +484,17 @@ def test_create_seats_bad_values_rejected(api_client, bad_seats):
 
 
 @pytest.mark.django_db
-def test_create_seats_numeric_string_is_coerced(api_client):
-    """PINNING (DRF behaviour): plain IntegerField coerces "50". This
-    deliberately contrasts with add-seats/book, which are strict."""
+def test_create_seats_numeric_string_is_rejected(api_client):
+    """Seat counts use strict JSON integers across all write endpoints."""
     client, _user = _authed_client(api_client, "adv-admin12@example.com", "admin")
 
     response = client.post(
         EVENTS_URL, _event_payload(seats_available="50"), format="json"
     )
 
-    assert response.status_code == 201
-    assert response.data["seats_available"] == 50
+    assert response.status_code == 400
+    assert _error(response)["code"] == "VALIDATION_ERROR"
+    assert Event.objects.count() == 0
 
 
 @pytest.mark.django_db
@@ -1357,7 +1357,7 @@ def test_create_name_with_emoji_accepted_and_searchable(api_client):
     assert created.status_code == 201
     assert created.data["name"] == name
 
-    found = user_client.get(SEARCH_URL, {"q": "🎸"})
+    found = client.get(SEARCH_URL, {"q": "🎸"})
     assert _search_codes(found) == ["ADV-EMOJI"]
 
 
@@ -1579,15 +1579,13 @@ def test_root_path_returns_not_found_envelope(api_client):
 @pytest.mark.django_db
 @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"])
 def test_event_detail_non_uuid_id_returns_not_found(api_client):
-    """The detail route only matches UUIDs (lookup_value_regex), so a
-    non-UUID id never reaches the view: it is an unknown route
-    (NOT_FOUND), not EVENT_NOT_FOUND."""
+    """A malformed object id uses the event-specific not-found code."""
     client, _user = _authed_client(api_client, "adv-route1@example.com")
 
     response = client.get(f"{EVENTS_URL}/not-a-uuid")
 
     assert response.status_code == 404
-    assert response.json()["error"]["code"] == "NOT_FOUND"
+    assert response.json()["error"]["code"] == "EVENT_NOT_FOUND"
 
 
 @pytest.mark.django_db
@@ -1598,7 +1596,7 @@ def test_event_detail_numeric_id_returns_not_found(api_client):
     response = client.get(f"{EVENTS_URL}/123")
 
     assert response.status_code == 404
-    assert response.json()["error"]["code"] == "NOT_FOUND"
+    assert response.json()["error"]["code"] == "EVENT_NOT_FOUND"
 
 
 @pytest.mark.django_db
@@ -1628,12 +1626,12 @@ def test_create_malformed_json_uses_a_section_54_code(api_client):
 
 
 @pytest.mark.django_db
-def test_create_with_form_encoded_data_succeeds(api_client):
-    """PROBE: DRF's default parsers include form data, so a valid
-    form-encoded create should behave like the JSON one."""
+def test_create_with_form_encoded_seat_count_is_rejected(api_client):
+    """Multipart numeric strings do not satisfy strict integer inputs."""
     client, _user = _authed_client(api_client, "adv-form@example.com", "admin")
 
     response = client.post(EVENTS_URL, _event_payload(), format="multipart")
 
-    assert response.status_code == 201
-    assert response.data["code"] == "ADV-001"
+    assert response.status_code == 400
+    assert _error(response)["code"] == "VALIDATION_ERROR"
+    assert Event.objects.count() == 0
