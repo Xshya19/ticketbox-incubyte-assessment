@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.core.management import CommandError, call_command
+from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import override_settings
@@ -95,26 +95,24 @@ def _assert_seats_invariant(event, *, msg=""):
     """available + confirmed-sold == total; 0 <= available <= total."""
     event.refresh_from_db()
     sold = (
-        Booking.objects.filter(event=event, status=Booking.Status.CONFIRMED)
-        .aggregate(total=models_sum("tickets"))["total"]
+        Booking.objects.filter(event=event, status=Booking.Status.CONFIRMED).aggregate(
+            total=models_sum("tickets")
+        )["total"]
         or 0
     )
     assert event.seats_available >= 0, f"negative seats_available {msg}"
     assert event.seats_available <= event.total_seats, (
-        f"seats_available {event.seats_available} > total_seats "
-        f"{event.total_seats} {msg}"
+        f"seats_available {event.seats_available} > total_seats {event.total_seats} {msg}"
     )
     assert event.seats_available + sold == event.total_seats, (
-        f"available({event.seats_available}) + sold({sold}) != "
-        f"total({event.total_seats}) {msg}"
+        f"available({event.seats_available}) + sold({sold}) != total({event.total_seats}) {msg}"
     )
 
 
 def _check_constraints(table):
     with connection.cursor() as cur:
         cur.execute(
-            "SELECT conname FROM pg_constraint "
-            "WHERE conrelid = %s::regclass AND contype = 'c'",
+            "SELECT conname FROM pg_constraint WHERE conrelid = %s::regclass AND contype = 'c'",
             [table],
         )
         return {row[0] for row in cur.fetchall()}
@@ -225,9 +223,7 @@ def test_unique_code_case_insensitive_through_save_normalisation():
 @pytest.mark.django_db
 def test_unique_code_index_exists_in_postgres():
     with connection.cursor() as cur:
-        cur.execute(
-            "SELECT indexdef FROM pg_indexes WHERE tablename = 'events_event'"
-        )
+        cur.execute("SELECT indexdef FROM pg_indexes WHERE tablename = 'events_event'")
         defs = " ".join(row[0] for row in cur.fetchall())
     assert "UNIQUE" in defs and "code" in defs
 
@@ -675,9 +671,12 @@ def test_seed_demo_events_use_available_inventory_without_booking_rows():
         _os.environ["SEED_DEMO"] = "true"
         _cc("seed_demo")
     event = Event.objects.get(code="TB-2026-001")
-    sold = Booking.objects.filter(
-        event=event, status=Booking.Status.CONFIRMED
-    ).aggregate(total=models_sum("tickets"))["total"] or 0
+    sold = (
+        Booking.objects.filter(event=event, status=Booking.Status.CONFIRMED).aggregate(
+            total=models_sum("tickets")
+        )["total"]
+        or 0
+    )
     assert sold == 0
     assert event.seats_available == 42
     assert event.total_seats == 300
