@@ -3,7 +3,7 @@ import { useAddSeats } from '../hooks/useAddSeats'
 import type { EventItem } from '../api/events'
 
 const inputClass =
-  'min-h-11 w-20 rounded-lg border border-line bg-card px-2 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+  'min-h-11 w-20 rounded-lg border border-control-edge bg-card px-2 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
 
 /**
  * Inline add-seats control for one admin table row: a number input plus

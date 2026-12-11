@@ -81,7 +81,7 @@ export default function TicketPicker({ event, onConfirm }: TicketPickerProps) {
           onBlur={() => {
             if (inputValue === '') setInputValue(String(count))
           }}
-          className="min-h-11 w-20 rounded-lg border border-line bg-card px-3 py-2 text-center text-base font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="min-h-11 w-20 rounded-lg border border-control-edge bg-card px-3 py-2 text-center text-base font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         />
         <button
           type="button"

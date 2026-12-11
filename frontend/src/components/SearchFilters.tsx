@@ -10,7 +10,7 @@ interface SearchFiltersProps {
 const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'other']
 
 const inputClass =
-  'min-h-11 w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+  'min-h-11 w-full rounded-lg border border-control-edge bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
 
 /**
  * Search + filter bar. All fields are controlled and filters apply on
