@@ -10,6 +10,14 @@ export const apiClient = axios.create({
 })
 
 apiClient.interceptors.request.use((config) => {
+  // SimpleJWT refresh is public and authenticates with the refresh token
+  // in its body. Sending an expired access token as a Bearer header makes
+  // DRF reject the request before the refresh view can process that body.
+  if (config.url?.includes('/auth/refresh')) {
+    config.headers.delete('Authorization')
+    return config
+  }
+
   const token = localStorage.getItem(ACCESS_TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
