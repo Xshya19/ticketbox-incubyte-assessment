@@ -151,6 +151,29 @@ def test_book_huge_ticket_count_rejected_without_side_effects(api_client):
 
 
 @pytest.mark.django_db
+def test_max_price_and_seat_count_fit_booking_total_snapshot(api_client):
+    """The maximum supported price × seats fits the booking snapshot column."""
+    client, _user = _authed_client(api_client, "adv-max-total@example.com")
+    event = _make_event(
+        code="ADV-MAX-TOTAL",
+        ticket_price="99999999.99",
+        seats_available=2_147_483_647,
+        total_seats=2_147_483_647,
+    )
+
+    response = client.post(
+        f"{EVENTS_URL}/{event.id}/book", {"tickets": 2_147_483_647}, format="json"
+    )
+
+    assert response.status_code == 201, response.data
+    assert response.data["total_price"] == "214748364678525163.53"
+    booking = Booking.objects.get(pk=response.data["id"])
+    assert str(booking.total_price) == "214748364678525163.53"
+    event.refresh_from_db()
+    assert event.seats_available == 0
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize(
     "tickets",
     [0, -1, -100, 2.5, 2.0, "2", "two", True, False, None, [], {}],
