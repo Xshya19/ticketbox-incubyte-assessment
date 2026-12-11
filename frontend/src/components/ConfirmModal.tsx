@@ -28,14 +28,22 @@ export default function ConfirmModal({
 }: ConfirmModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
+  const onCancelRef = useRef(onCancel)
+  onCancelRef.current = onCancel
 
   useEffect(() => {
     if (!open) return
+    const activeElement = document.activeElement
+    openerRef.current =
+      activeElement instanceof HTMLElement && activeElement !== document.body
+        ? activeElement
+        : null
     confirmRef.current?.focus()
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        onCancel()
+        onCancelRef.current()
         return
       }
       if (e.key !== 'Tab' || !dialogRef.current) return
@@ -56,8 +64,12 @@ export default function ConfirmModal({
       }
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, onCancel])
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      if (openerRef.current?.isConnected) openerRef.current.focus()
+      openerRef.current = null
+    }
+  }, [open])
 
   if (!open) return null
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
+import { useState } from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ConfirmModal from '../src/components/ConfirmModal'
@@ -67,6 +68,39 @@ describe('ConfirmModal (deep)', () => {
     expect(
       screen.getByRole('button', { name: /^delete event$/i }),
     ).toHaveFocus()
+  })
+
+  it('returns focus to the opener after the modal closes', async () => {
+    const user = userEvent.setup()
+    function ModalHarness() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open confirmation
+          </button>
+          <ConfirmModal
+            open={open}
+            title="Delete event"
+            onConfirm={() => setOpen(false)}
+            onCancel={() => setOpen(false)}
+          >
+            <p>Are you sure?</p>
+          </ConfirmModal>
+        </>
+      )
+    }
+
+    render(<ModalHarness />)
+    const opener = screen.getByRole('button', { name: 'Open confirmation' })
+    await user.click(opener)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirm' })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(opener).toHaveFocus()
   })
 
   it('Tab from the last focusable element wraps to the first (focus trap)', async () => {

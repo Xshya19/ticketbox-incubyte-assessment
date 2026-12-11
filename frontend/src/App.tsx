@@ -49,20 +49,25 @@ function Header() {
         </Link>
         {user && (
           <div className="flex items-center gap-3">
-            <Link
-              to="/bookings"
-              className="text-sm font-medium text-ink hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            <nav
+              aria-label="Account navigation"
+              className="flex items-center gap-3"
             >
-              My bookings
-            </Link>
-            {user.role === 'admin' && (
               <Link
-                to="/admin"
+                to="/bookings"
                 className="text-sm font-medium text-ink hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                Admin
+                My bookings
               </Link>
-            )}
+              {user.role === 'admin' && (
+                <Link
+                  to="/admin"
+                  className="text-sm font-medium text-ink hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  Admin
+                </Link>
+              )}
+            </nav>
             <span className="hidden text-sm text-muted sm:inline">
               {user.email}
             </span>

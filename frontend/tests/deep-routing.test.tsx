@@ -122,6 +122,19 @@ describe('App routing (deep)', () => {
     ).toBeInTheDocument()
   })
 
+  it('puts authenticated account links in a labeled navigation landmark', async () => {
+    seedSession('user')
+    render(<App />)
+    await screen.findByText('Rock Night Live')
+
+    const navigation = screen.getByRole('navigation', {
+      name: 'Account navigation',
+    })
+    expect(
+      within(navigation).getByRole('link', { name: 'My bookings' }),
+    ).toBeInTheDocument()
+  })
+
   it('the header shows the Admin link for an admin', async () => {
     seedSession('admin')
     render(<App />)
