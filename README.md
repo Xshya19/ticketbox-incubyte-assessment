@@ -1,10 +1,10 @@
 # TicketBox — Event Ticket Booking System
 
-> Full-stack event ticket booking built test-first for the Incubyte TDD Kata — Django + DRF + PostgreSQL backend, React + TypeScript + Tailwind frontend. **Live demo: not deployed yet — see [Deployment](#deployment).** Backend coverage 99%, frontend coverage 80% (statements). CI is configured in `.github/workflows/ci.yml` and runs on the first push to GitHub (no remote exists yet, so it has never run).
+> TicketBox is a full-stack event booking app for the Incubyte TDD Kata. It runs locally with Django, PostgreSQL, React, TypeScript and Tailwind. See the [test results](docs/TEST_REPORT.md) and [screenshots](#screenshots).
 
 ## What this is
 
-TicketBox is a complete event ticket booking system: users register and log in, browse and search upcoming events, book tickets with live seat counts, and cancel bookings to get seats refunded; admins create, edit and delete events and add seats to sold-out ones. It was built test-first (TDD) as a submission for the Incubyte assessment: every endpoint, business rule and UI behaviour is pinned by a test, the booking flow is proven safe under true parallel load, and every AI-assisted session is preserved verbatim in `prompts/`.
+Attendees can register, browse and filter upcoming events, book tickets and cancel before the event starts. Organizers can create, edit and delete events and replenish seats. PostgreSQL enforces inventory rules under concurrent requests. The [assessment audit](docs/assessment-audit.md) maps the brief to the code and records the outstanding conversation evidence.
 
 ## Features
 
@@ -13,19 +13,19 @@ TicketBox is a complete event ticket booking system: users register and log in, 
 - **Search & filter** — by name, venue, category, date range and price range; search with no date parameters returns upcoming events only, a date range covering the past includes past events.
 - **Booking** — book N tickets in one atomic transaction: row lock + conditional decrement + database CHECK constraint, so seats can never go negative and 10 parallel requests for the last 5 seats yield exactly 5 successes. Sold-out and already-started events cannot be booked; ticket counts must be positive integers.
 - **Cancellation** — owners cancel their own bookings before the event starts; seats are refunded immediately. Double-cancel and non-owner cancel are rejected.
-- **Admin seats** — admins add seats to any event (including sold-out ones), which re-enables booking.
+- **Admin events and seats** — browse upcoming events across pages, create and edit them, and add seats to events that have not started. Adding seats reopens a sold-out event.
 - **My bookings** — newest first, with Confirmed/Cancelled badges and a cancel flow with a confirmation modal.
-- **Frontend polish** — ticket-stub event cards, live booking totals, booking-confirmation check-draw animation (disabled under `prefers-reduced-motion`), loading skeletons, empty states, error + retry, toasts, and a visible-focus keyboard walkthrough.
-- **Error envelope** — every API error is `{ "error": { "code", "message", "details" } }` with stable machine-readable codes (`VALIDATION_ERROR`, `SEATS_UNAVAILABLE`, `EVENT_STARTED`, `BOOKING_NOT_FOUND`, `FORBIDDEN`, `NOT_FOUND`, …).
+- **Booking interface** — ticket-stub event cards, live totals computed in paise, URL-based search, responsive management cards, keyboard controls, and confirmation feedback that honors reduced motion.
+- **API errors** — JSON responses for the documented API routes include a stable error code, human-readable message, and field details when applicable.
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Backend | Python 3.12.3, Django 5.2.20, Django REST Framework 3.16.1, SimpleJWT 5.5.1, Gunicorn 23.0.0 |
-| Database | PostgreSQL 16 (native service locally; `postgres:16-alpine` in Docker Compose and CI) |
-| Frontend | React 19.1.0, TypeScript 5.8.3, Vite 6.3.5, Tailwind CSS 4.3.5, TanStack Query 5, React Router 7, Axios |
-| Testing | pytest 8.4.2 + pytest-django + pytest-cov (backend), Vitest 5.1.2 + Testing Library (frontend), Playwright 1.65.2 (E2E), Lighthouse (performance/accessibility) |
+| Backend | Python, Django 5.2.20, Django REST Framework 3.16.1, SimpleJWT 5.5.1 |
+| Database | PostgreSQL (Docker Compose and CI use 16, local release checks ran on 18.7) |
+| Frontend | React 19.3.1, TypeScript 5.8.3, Vite 6.4.6, Tailwind CSS 4.3.5, TanStack Query 5, React Router 7, Axios |
+| Testing | pytest 8.4.2, Vitest 5.1.2, Testing Library, Playwright 1.65.2 |
 | Quality | Ruff, mypy (with django-stubs), ESLint, TypeScript strict build |
 | Deployment | Render (backend + PostgreSQL, `render.yaml`) + Vercel (frontend, `frontend/vercel.json`) — prepared, not yet deployed |
 
@@ -34,6 +34,7 @@ TicketBox is a complete event ticket booking system: users register and log in, 
 ```text
 ticketbox/
 ├── README.md                  # this file
+├── start.sh                   # local Linux launcher
 ├── .env.example               # dev environment values (copy to .env)
 ├── docker-compose.yml         # local PostgreSQL 16 (alternative DB path)
 ├── docker/postgres/init.sql   # creates the ticketbox_test database on first start
@@ -42,9 +43,11 @@ ticketbox/
 ├── docs/
 │   ├── TEST_REPORT.md         # test report regenerated from a real run
 │   ├── deploy.md              # ordered Render + Vercel deploy steps
-│   ├── plan.md                # the implementation plan
-│   └── screenshots/           # the 8 submission screenshots (local stack)
-├── prompts/                   # every AI session, unedited (see My AI Usage)
+│   ├── plan.md                # original implementation plan
+│   ├── assessment-audit.md    # brief-to-code coverage and submission status
+│   ├── design-and-skill-audit.md
+│   └── screenshots/           # browser captures from the local stack
+├── prompts/                   # available AI records and provenance
 ├── scripts/pre-commit.sh      # co-author-trailer check (commit-msg hook)
 ├── backend/
 │   ├── config/                # settings, urls, pagination
@@ -52,7 +55,7 @@ ticketbox/
 │   ├── accounts/              # CustomUser, register/login/refresh, make_admin
 │   ├── events/                # Event model, CRUD, search, seed_demo
 │   ├── bookings/              # Booking model, book/cancel service
-│   ├── tests/                 # 180 backend tests (pytest)
+│   ├── tests/                 # backend tests (pytest)
 │   ├── requirements.txt       # runtime dependencies
 │   └── requirements-dev.txt   # + pytest, ruff, mypy
 └── frontend/
@@ -63,7 +66,7 @@ ticketbox/
     │   ├── hooks/             # useEvents, useBookTicket, useCancelBooking, …
     │   ├── pages/             # Dashboard, EventDetail, MyBookings, Admin, auth
     │   └── utils/             # format, formErrors
-    ├── tests/                 # 75 Vitest tests + 17 Playwright E2E specs
+    ├── tests/                 # Vitest and Playwright suites
     └── vercel.json            # Vercel build config (root directory: frontend)
 ```
 
@@ -71,12 +74,16 @@ ticketbox/
 
 ### Prerequisites
 
-- Python 3.12.3, Node v24.22.1, npm 10.9.4, PostgreSQL 16 (native service — see below, or Docker for the alternative path).
+- Python 3.12 or later, Node.js 24 with npm, and PostgreSQL 16 or later. Docker can provide PostgreSQL.
 - No other services are needed. The backend runs on `http://localhost:8000`, the frontend on `http://localhost:5173`.
+
+### Quick start on Linux
+
+Run `./start.sh` from the repository root. It creates a local `.env` and Python virtual environment, installs runtime dependencies, migrates the database, and loads missing demo fixtures. It uses an available PostgreSQL server, Docker Compose, or a private cluster initialized from installed PostgreSQL binaries. It then starts Django and Vite and opens the frontend. Press Ctrl+C in its terminal to stop the processes it started. Install `backend/requirements-dev.txt` separately to run pytest and the Python quality checks.
 
 ### Backend setup
 
-PostgreSQL runs natively on this machine (role `ticketbox`, password `ticketbox_dev`, databases `ticketbox` + `ticketbox_test`). If the role/databases do not exist yet, create them once:
+For a native PostgreSQL installation, create the local development role and databases if they do not already exist:
 
 ```bash
 sudo -u postgres psql -c "CREATE ROLE ticketbox LOGIN PASSWORD 'ticketbox_dev' CREATEDB;"
@@ -98,9 +105,9 @@ SEED_DEMO=true python manage.py seed_demo   # admin + 12 demo events
 python manage.py runserver 8000
 ```
 
-`seed_demo` refuses to run unless `DEBUG` is `True` (the default) and `SEED_DEMO=true`. Expected output: `Seeded admin admin@ticketbox.dev and 12 events.` The demo admin is `admin@ticketbox.dev` / `Admin@123` — **dev-only credentials, never use them in production**. To grant the admin role to an existing user, run `python manage.py make_admin <email>` from `backend/` — then log out and log in again for the role to take effect (the role is baked into the JWT/refresh claims). Re-running `seed_demo` does not duplicate events or the admin; event dates re-anchor to the current time on re-run.
+`seed_demo` refuses to run unless `DEBUG` is `True` (the default) and `SEED_DEMO=true`. Expected output: `Seeded admin admin@ticketbox.dev and 12 events.` The demo admin is `admin@ticketbox.dev` / `Admin@123` — **dev-only credentials, never use them in production**. To grant the admin role to an existing user, run `python manage.py make_admin <email>` from `backend/` — then log out and log in again for the role to take effect (the role is baked into the JWT/refresh claims). Re-running `seed_demo` creates missing demo events and preserves existing dates, event edits, seat counts, and bookings.
 
-**Docker alternative:** if you prefer Docker over the native service, `docker compose up -d db` starts PostgreSQL 16 on `localhost:5432` with the same role/password/databases (`docker/postgres/init.sql` creates `ticketbox_test` on first start). Then run the same `migrate` + `seed_demo` + `runserver` steps above. Docker is the alternative path — it is not installed on the build machine, where the native service is used.
+**Docker alternative.** `docker compose up -d db` starts PostgreSQL 16 on loopback port 5432 with the same local role and databases. Then run the same migration, seed and server commands.
 
 ### Frontend setup
 
@@ -118,20 +125,18 @@ Open `http://localhost:5173`, register an account, and book tickets. Or log in a
 
 | Name | Required | Example | Notes |
 |---|---|---|---|
-| `SECRET_KEY` | In production | `django-insecure-dev-only-change-me-in-production` | Dev default is usable only with `DEBUG=True`. With `DEBUG=False` and no `SECRET_KEY` in the environment, Django fails fast at startup (`ImproperlyConfigured`). Generate a real one with `openssl rand -hex 32`. |
+| `SECRET_KEY` | In production | Generate with `openssl rand -hex 32` | With `DEBUG=False`, Django rejects missing, blank, and known development keys. |
 | `DEBUG` | No (defaults `True`) | `True` | Set `False` in production (Render does this in `render.yaml`). |
 | `ALLOWED_HOSTS` | No (defaults `localhost,127.0.0.1`) | `localhost,127.0.0.1` | Comma-separated. Set to the Render hostname in production. |
 | `DATABASE_URL` | No (defaults to local Postgres) | `postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox` | Same URL shape locally, in CI and in production (Render supplies it from its database). |
-| `POSTGRES_USER` | Docker/CI only | `ticketbox` | Used by `docker-compose.yml` and CI. |
-| `POSTGRES_PASSWORD` | Docker/CI only | `ticketbox_dev` | Dev-only value. Used by `docker-compose.yml` and CI. |
-| `POSTGRES_DB` | Docker/CI only | `ticketbox` | Used by `docker-compose.yml` and CI. |
+| `TICKETBOX_TEST_DB` | No | `ticketbox_test` | Use the default for the full suite. A distinct throwaway name can isolate a targeted run such as the optional performance suite. |
 | `VITE_API_URL` | No (defaults `http://localhost:8000/api`) | `http://localhost:8000/api` | Frontend only. Production value is the Render service URL + `/api`. |
 | `CORS_ALLOWED_ORIGINS` | No (defaults `http://localhost:5173,http://127.0.0.1:5173`) | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated. Add the Vercel origin in production (see `docs/deploy.md` step 4). |
 | `SEED_DEMO` | No (defaults `false`) | `false` | Set `true` only for the one-off `seed_demo` command. Never `true` on a production service. |
 
 ## API reference
 
-Base URL: `http://localhost:8000/api` (local) — all endpoints return JSON. Auth is a JWT Bearer token unless marked Public. There are **13 endpoints**: the plan's 12 — the PDF's 11 plus the added `GET /api/events/:id` — plus `POST /api/auth/refresh`, a deliberate addition (a refresh endpoint is required for a usable SPA; the plan documents it as such).
+The local base URL is `http://localhost:8000/api`. Request `Accept: application/json` for JSON. Send a JWT as `Authorization: Bearer <token>` except on Public routes. The app implements the PDF's 11 routes plus event detail and token refresh.
 
 | # | Method & path | Auth | Description |
 |---|---|---|---|
@@ -141,7 +146,7 @@ Base URL: `http://localhost:8000/api` (local) — all endpoints return JSON. Aut
 | 4 | `POST /api/events` | JWT + admin | Create an event. Body: `{code, name, venue, category, date_time, ticket_price, seats_available}`. Non-admin → 403 `FORBIDDEN`. |
 | 5 | `GET /api/events` | JWT | List **upcoming** events only, `date_time` ascending, paginated (`?page=N&page_size=M`, default 10, max 50). Sold-out events are included with `seats_available: 0`. |
 | 6 | `GET /api/events/search` | JWT | Search/filter: `q` (name or venue), `category`, `venue`, `date_from`, `date_to`, `min_price`, `max_price`. No date parameters → upcoming only; a range covering the past includes past events. Paginated. |
-| 7 | `GET /api/events/:id` | JWT | Event detail. Unknown id → 404 `NOT_FOUND`. |
+| 7 | `GET /api/events/:id` | JWT | Event detail. Unknown or malformed event ID → 404 `EVENT_NOT_FOUND`. |
 | 8 | `PUT /api/events/:id` | JWT + admin | Full update. `total_seats` moves by the same delta as `seats_available` (sold seats are preserved). No PATCH endpoint (405). |
 | 9 | `DELETE /api/events/:id` | JWT + admin | Delete. Refused with 400 if confirmed bookings exist. |
 | 10 | `POST /api/events/:id/book` | JWT | Book tickets. Body `{tickets}` (positive integer). → 201 with the booking; seats decrease atomically. |
@@ -153,7 +158,7 @@ Pagination envelope: `{ "count", "next", "previous", "results": [...] }`. An out
 
 ### Error envelope
 
-Every error — including 404s for unknown routes and 405s — uses the same shape:
+Handled API errors use the JSON shape below. Django can return its own page for errors outside the API views. The local DRF browsable API also supports HTML requests.
 
 ```json
 { "error": { "code": "SEATS_UNAVAILABLE", "message": "Not enough seats available." } }
@@ -189,113 +194,86 @@ curl -s -X POST http://localhost:8000/api/events/<event-id>/book \
 
 | Rule | Behaviour | Pinned by |
 |---|---|---|
-| Booking validation | `tickets` must be a positive integer; zero, negative, fractional, string, boolean and missing values are rejected with `VALIDATION_ERROR` / `INVALID_TICKET_COUNT` (the shared strict-integer field rejects booleans) | `test_booking.py::test_booking_rejects_zero_tickets`, `test_booking_rejects_negative_tickets`, `test_booking_rejects_fractional_tickets`, `test_booking_rejects_string_tickets`, `test_booking_rejects_boolean_tickets`, `test_booking_rejects_missing_tickets` |
+| Booking validation | `tickets` must be a positive integer. Zero, negative, fractional, string, boolean and missing values are rejected with `INVALID_TICKET_COUNT`. | `backend/tests/test_booking.py` |
 | Seat decrement | A successful booking decreases `seats_available` by exactly the ticket count; total price is `ticket_price × tickets`, snapshotted at booking time | `test_booking.py::test_booking_succeeds_and_decreases_seats`, `test_booking_total_price_is_price_times_tickets`, `test_booking_total_price_is_snapshotted` |
 | Exactly-remaining booking | Booking exactly the remaining seats succeeds and sells the event out | `test_booking.py::test_booking_exactly_remaining_seats_succeeds_and_sells_out` |
 | One-more-than-remaining | Booking one more than remains fails with `INVALID_TICKET_COUNT` and changes no seats (`SEATS_UNAVAILABLE` is race-loser-only) | `test_booking.py::test_booking_one_more_than_remaining_fails`, `test_failed_booking_does_not_change_seats` |
 | Past / sold-out events | Booking a past event fails (`EVENT_STARTED`); booking a sold-out event fails (`INVALID_TICKET_COUNT`) | `test_booking.py::test_booking_past_event_fails`, `test_booking_sold_out_event_fails` |
-| Concurrency | 10 parallel bookings for the last 5 seats yield exactly 5 successes, 5 `SEATS_UNAVAILABLE` failures, exactly 5 booking rows, and never negative seats (row lock + conditional decrement + DB CHECK constraint) | `test_booking_concurrency.py::test_ten_parallel_bookings_for_five_seats_exactly_five_succeed`, `test_parallel_bookings_never_produce_negative_seats`, `test_parallel_bookings_create_exactly_five_booking_rows` |
+| Concurrency | 10 simultaneous attempts for the last 5 seats yield 5 successes, 5 inventory rejections and 5 booking records. An attempt is rejected at its first read or after taking the lock. | `backend/tests/test_booking_concurrency.py` and `backend/tests/test_deep_concurrency.py` |
 | Cancellation | Owner can cancel before the event starts; seats are refunded; double-cancel, non-owner cancel and cancel-after-start fail | `test_cancellation.py::test_owner_can_cancel_before_event_starts`, `test_cancel_returns_tickets_to_seats_available`, `test_cancel_twice_fails`, `test_non_owner_cancel_is_forbidden`, `test_cancel_after_event_started_fails` |
 | Add seats | Admin adds seats (integer ≥ 1, booleans rejected); `seats_available` and `total_seats` both increase; a sold-out event becomes bookable again | `test_add_seats.py::test_admin_can_add_seats`, `test_add_seats_allows_booking_after_sold_out`, `test_add_seats_rejects_boolean_seats` |
 | Admin guards | Create/update/delete/add-seats as a non-admin → 403 `FORBIDDEN`; without a token → 401 | `test_events_create.py`, `test_events_update_delete.py`, `test_add_seats.py::test_non_admin_add_seats_is_forbidden` |
 | Upcoming-only list | `GET /api/events` returns only `date_time >= now`, ascending; search without dates does the same | `test_events_list_search.py` |
-| Error envelope | All errors use `{error: {code, message, details}}`; unknown routes 404, unknown methods 405 | `test_error_envelope.py` |
+| Error envelope | Handled API errors use `{error: {code, message}}` with optional `details`. | `test_error_envelope.py` |
 | Pagination | Default `page_size=10`, max 50; out-of-range page → 200 with empty results and true count; empty `?page=` → 404 | `test_pagination.py`, `test_scaffold.py::test_default_pagination_limits` |
 | Auth & tokens | Register/login/refresh shapes, JWT lifetimes (access 60 min, refresh 7 days), protected endpoints reject missing/malformed/expired tokens with 401 | `test_auth.py` |
 | CORS | Preflight from the Vite origin is allowed; other origins are not | `test_cors.py` |
-| Production secret | With `DEBUG=False` and no `SECRET_KEY` env var, startup fails fast | `test_settings_security.py::test_production_without_secret_key_fails_fast` |
+| Production secret | Startup rejects missing, blank, and development keys with `DEBUG=False`. | `backend/tests/test_settings_security.py` |
 
 ## Testing
 
 ### How to run
 
+Run these commands from the repository root after setting up PostgreSQL and installing the frontend dependencies. The normal backend run excludes the optional `slow` cases.
+
 ```bash
-# Backend (180 tests, from backend/)
-cd backend
-DATABASE_URL=postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox .venv/bin/python -m pytest -q -p no:cacheprovider
-# with coverage gate: .venv/bin/python -m pytest --cov-fail-under=90 -q -p no:cacheprovider
-
-# Frontend unit tests (75 tests, from frontend/)
-cd frontend
-npm test
-# with coverage: npm run test:coverage
-
-# E2E (17 scenarios, from frontend/ — needs the backend on :8000 and Vite on :5173)
-cd frontend
-npm run e2e
-
-# Quality gates
-cd backend && .venv/bin/python -m ruff check . && .venv/bin/python -m ruff format --check . && .venv/bin/python -m mypy
-cd frontend && npm run build && npm run lint
+(cd backend && .venv/bin/python -m pip install -r requirements-dev.txt)
+(cd backend && .venv/bin/python -m pytest -q --cov-fail-under=90)
+(cd backend && .venv/bin/python -m pytest -q -m slow --no-cov)
+npm --prefix frontend run test:coverage
+(cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy)
+(cd backend && .venv/bin/python manage.py makemigrations --check --dry-run)
+npm --prefix frontend run lint
+npm --prefix frontend run build
 ```
 
-### Test report
+For browser tests, set `DATABASE_URL` for a **disposable local PostgreSQL database** and use it to run the manual migrations, demo seed and Django server on port 8000. Leave Vite port 5173 free for Playwright to start it. The suite creates temporary accounts and event fixtures in that database.
 
-| Suite | Run | Passed | Failed | Skipped |
-|---|---|---|---|---|
-| Backend (pytest) | 180 | 180 | 0 | 0 |
-| Frontend (Vitest) | 75 | 75 | 0 | 0 |
-| E2E (Playwright, chromium) | 17 | 17 | 0 | 0 |
-| **Total** | **272** | **272** | **0** | **0** |
+```bash
+(cd frontend && npx playwright install chromium)
+npm --prefix frontend run e2e
+```
 
-Backend coverage **99%**; frontend coverage **80% statements / 74% branches / 75% functions / 83% lines** (gate: ≥ 70%). Dashboard Lighthouse: **97 performance / 100 accessibility** (authenticated, production preview build). Full detail — per-module coverage, the concurrency proof run 5×, E2E scenario list, Lighthouse metrics — is in [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md), regenerated from a real run at the final head.
+The [release test report](docs/TEST_REPORT.md) records the exact commit, suite counts, coverage, browser environment and observed limits.
 
 ## Screenshots
 
-Captured against the local stack (Django :8000 + Vite :5173, seeded demo data) with a Playwright script; the login screen is the same family as register, so one auth shot stands for both. The My Bookings shot uses a throwaway user (`shots@ticketbox.dev`) with one confirmed and one cancelled booking, left in the dev database as-is; the detail shot's confirm modal was opened but never confirmed, so it created no booking.
+Captured from the running app with seeded events and synthetic accounts in a disposable database.
 
 | Shot | Shows |
 |---|---|
-| [01 — Dashboard](docs/screenshots/01-dashboard.png) | Event grid, stub cards, search bar (11 upcoming events) |
-| [02 — Event detail](docs/screenshots/02-event-detail.png) | Stepper, live total (₹998 for 2 tickets), confirm modal open |
-| [03 — Search results](docs/screenshots/03-search-results.png) | Category filter `concert` applied, 3 events |
-| [04 — My bookings](docs/screenshots/04-my-bookings.png) | Confirmed + Cancelled badges, Cancel button |
-| [05 — Admin](docs/screenshots/05-admin.png) | Events table, Add event, Add seats |
-| [06 — Add event form](docs/screenshots/06-add-event-form.png) | Validation messages visible (empty form submitted) |
-| [07 — Login](docs/screenshots/07-login.png) | Clean auth screen |
-| [08 — Dashboard, mobile](docs/screenshots/08-dashboard-mobile.png) | Responsive stub cards at 390px, no overflow |
+| [01 · Dashboard](docs/screenshots/01-dashboard.png) | Event discovery and the upcoming lineup |
+| [02 · Event detail](docs/screenshots/02-event-detail.png) | Confirmation for two tickets with a ₹998 total |
+| [03 · Search results](docs/screenshots/03-search-results.png) | Three concerts with the category filter applied |
+| [04 · My bookings](docs/screenshots/04-my-bookings.png) | Confirmed and cancelled bookings |
+| [05 · Admin](docs/screenshots/05-admin.png) | Paginated events table and seat management |
+| [06 · Add event](docs/screenshots/06-add-event-form.png) | Required field messages in the form |
+| [07 · Login](docs/screenshots/07-login.png) | Sign-in form |
+| [08 · Mobile dashboard](docs/screenshots/08-dashboard-mobile.png) | Playbill listings at 390px |
+| [09 · Mobile admin](docs/screenshots/09-admin-mobile.png) | Management cards at 390px |
 
 ## Deployment
 
-No live deployment exists yet — deployment needs the user's Render and Vercel accounts (see the honest status in [Limitations](#limitations--future-work)). Everything is prepared: follow the ordered steps in [`docs/deploy.md`](docs/deploy.md) (Render Blueprint from `render.yaml` → seed the live database from the Render shell → Vercel project from `frontend/vercel.json` → set `CORS_ALLOWED_ORIGINS` → verify end-to-end).
-
-- **Render free tier cold start:** the service sleeps after inactivity; the first request after idle can take **~50 seconds (30–60 s)** while it wakes up. That is normal — wait, do not redeploy.
-- **Static files limitation:** no WhiteNoise/`collectstatic` pipeline is configured, so the Django admin's CSS/JS will not load on Render. The API is unaffected (it serves no static files) and the admin UI is not part of the assessed product surface.
-- **CI:** `.github/workflows/ci.yml` runs backend (pytest with `--cov-fail-under=90`, ruff, mypy), frontend (lint, test, build) and E2E jobs on every push/PR. The `e2e` job is unverified until its first GitHub Actions run — it has never executed, so do not claim it passes.
+The optional Render and Vercel preview has configuration and an [operator setup guide](docs/deploy.md). The app and checks ran locally. GitHub Actions is configured and awaiting its first run on a remote.
 
 ## My AI Usage
 
-> **Read me first — for the interview:** this section is written in my voice, from my session log, and I must read and correct it before submission. It is my account of how AI was used, not the AI's account of itself.
+**Earlier build.** Muse helped plan and implement the backend and React app. Muse Ember 1.1 via OpenRouter generated the initial booking tests and demo event data, and supplied an event serializer example for review. Muse continued the booking tests and implementation. An OpenCode session assisted with the local launcher. Historical trailer attribution and available records are documented in the [conversation provenance](prompts/provenance/README.md).
 
-**Tools used.** I used **Muse** (Meta's agent) for planning, implementation, debugging and documentation across the whole build. I also used **Muse Ember 1.1 via OpenRouter** briefly in Phase 3: it generated the 12 demo seed events and one Event serializer sample (about 30 lines). I removed OpenRouter at my request on 2026-12-11, the same day, and the build continued on the main track with Muse and no Ember. No other AI tool was used.
+**Codex integration.** OpenAI Codex coordinated the work on one TicketBox repository. GPT‑6 Luna and GPT‑6.2 Sol agents split the interface, regression, assessment and release checks. The team found repeat-seed inventory changes, a refresh race across account changes, inaccurate large price totals, stale event controls and truncated admin pagination. The [design audit](docs/design-and-skill-audit.md) links the named references to actual changes and checks.
 
-**How each was used, by phase.**
+**Playbill rebuild (2026-12-11).** A later OpenCode session (Muse Spark via the OpenCode harness) ran parallel audit agents over both candidate apps, selected TicketBox on evidence, then rebuilt the frontend from sourced design research — NZ Design Week, DICE, Ruhrtriennale, transitions.dev, Hallmark, make-interfaces-feel-better and Vercel's guidelines, recorded in the [design audit](docs/design-and-skill-audit.md) source map. Fixes were test-first; the pass also caught a stored-session validation bug (numeric backend ids rejected at boot) and added an axe accessibility gate. Its derived session record sits in [prompts](prompts/2026-12-11-opencode-grandmaster-rebuild.md) with the same native-export gap noted below.
 
-- **Planning:** Muse drafted the implementation plan (endpoints, business rules, test lists, ambiguity decisions) from the assessment PDF; I reviewed it and locked the decisions myself before any code was written.
-- **Backend (Phases 0–3):** Muse wrote the scaffold, auth, events and booking code test-first — failing tests first, then the implementation, with the commit history showing the RED/GREEN pairs. The concurrency-critical booking service (row lock, conditional decrement, CHECK constraint) was written on the main track and I had it verified with a 5-run concurrency proof. Ember's only backend contributions were the seed-event data and the one serializer sample named above.
-- **Frontend (Phases 4–5):** Muse built the pages, components and hooks against the real API, with Vitest tests per component and manual Playwright journeys against the running stack.
-- **E2E / polish (Phase 6):** Muse wrote the six E2E scenarios and the polish checks (skeletons, empty states, focus walk, reduced motion). When the E2E suite found that an out-of-range page returned 404 instead of empty results, Muse fixed the paginator in a small backend fix task with its own failing test first.
-- **Docs / submission (Phase 7):** Muse completed this README, the screenshots, the test report and the prompts audit; I am reviewing every word of this section before submission.
+**Workflow reflection for owner review.** AI accelerated the first implementation and surfaced edge cases early. The useful output was the ability to turn each finding into a concrete regression and check it against the real app. The owner still needs to review the changes and supply their own account of how AI affected their decisions before submission.
 
-**What was NOT delegated.** I did not delegate the ambiguity decisions (the plan's §2.3: search semantics, pagination, token lifetimes, the PUT `total_seats` delta rule), the stack choice (Django + DRF + PostgreSQL, React + Vite + Tailwind), the design direction (the ticket-stub system, warm paper + ink + on-sale red), or the final review of every AI-generated diff. Every commit was read before it was made.
+**Transcript status.** The [Codex inventory](prompts/CODEX-TRANSCRIPTS.md) indexes a snapshot of available visible Codex messages. The earlier Muse and Ember files are retained with their provenance. Some are reconstructed, and original records or approved public share links are still missing. The strict transcript requirement remains open.
 
-**Reflection.** AI changed the workflow in two ways: it made boilerplate fast (scaffold, serializers, form components, the bulk of the test files), and it made test-writing disciplined — the failing-test-first rule meant the tests, not my optimism, decided when something worked. It also got things wrong in ways that were caught by evidence, not by trust: the Ember/OpenRouter free-tier rate limit (50 requests/day) exhausted itself mid-Phase 3 and paused the build until I removed OpenRouter and continued on the main track; the E28 paginator 404 was found by the E2E suite, not by the AI that wrote the paginator; and a CORS gap in Phase 4 was found because the manual journey had used a same-origin proxy instead of the real cross-origin setup — the fix (django-cors-headers, tested) landed before review. In each case the test suite or a real-browser check caught it, which is why I kept the rule that nothing ships without a green suite and a read diff.
+## Product limits
 
-**Verification statement:** "Every AI-generated change was reviewed by me, run through the test suite, and committed by me. No code was committed without being read."
-
-## Limitations & future work
-
-Honest limits of this submission, in the order I would fix them:
-
-- **No live deployment yet.** Render + Vercel configs are prepared (`render.yaml`, `frontend/vercel.json`, `docs/deploy.md`), but there is no live URL — that step needs my Render/Vercel accounts. The local setup is the primary demo.
-- **Admin list shows upcoming events only.** Past events cannot be managed from the admin UI (the table is built on the upcoming-only list endpoint); an admin list endpoint would be new backend scope.
-- **Admin table pagination.** The admin table fetches one page of 50 with no pagination, and the counts row uses the listed events — beyond 50 events the table and the counts silently truncate. `totalEvents` is really "upcoming events".
-- **Commit authorship uses a placeholder email** (`tiwari.aayush@example.com`) until I supply a real one; the history normalisation (placeholder → real email, plus 2 commits authored as Muse and 4 Phase 6 commits under `aayush@example.com`) is a user step before submission, not done in this repo's history.
-- **CI `e2e` job unverified** until its first GitHub Actions run (no remote exists yet).
-- Two defensive re-raises in the paginator are uncovered (`backend/config/pagination.py`, overall backend coverage 99%).
-- **Concurrency proof caveat:** the strict exactly-5 assertion passed 5/5 locally (and 10/10 in Phase 3), but the pre-lock-read design carries a small residual flake risk on a loaded runner — accepted explicitly, never silently weakened.
-- **Future work (not attempted):** payments, seat maps, email notifications (not implemented) — all out of scope for this kata. Login/register throttling is a pre-deployment step (not implemented in-branch).
+- Admin management lists upcoming events. The total comes from the API and the page metrics are labeled for the displayed page.
+- Deleting an event with confirmed bookings is blocked. A successful event deletion also removes that event's cancelled booking records.
+- The application reserves and refunds seats. Payments, allocated seat maps and email notifications are outside the assessed journeys.
 
 ## License
 
-MIT — the assessment does not specify a license, so MIT is the safe default.
+TicketBox source is available under the [MIT License](LICENSE).

@@ -1,108 +1,32 @@
-# Deploying TicketBox (Render + Vercel)
+# Optional hosted demo
 
-Prepared in Phase 6; **no live deployment has been attempted** — there are
-no Render/Vercel accounts yet. Follow these steps in order. Nothing
-production-specific is hard-coded in the repo: every deploy-time value
-below is entered in a dashboard.
+The Render and Vercel configuration is included for a preview. The assessment demo runs locally with the steps in the [README](../README.md). This hosting path has yet to be tested against live accounts.
 
-> **Honest cold-start note (plan §3.3):** the Render free tier sleeps
-> after inactivity. The first request after idle can take **~50 seconds
-> (30–60 s)** to answer while the service wakes up. That is normal for
-> the free tier — wait for it, then the app is fast. The same applies to
-> the very first request after a deploy.
+## 1. Start the API and database
 
-## Prerequisites
+1. Push the repository to a GitHub repository you control. Review the project and the AI conversation records before making the repository public.
+2. In Render, create a Blueprint from the repository. The Blueprint configures a Python service and PostgreSQL 16. The build installs the runtime requirements and applies migrations.
+3. Set `SECRET_KEY` to a fresh value from `openssl rand -hex 32`, `ALLOWED_HOSTS` to the assigned API hostname, and `CORS_ALLOWED_ORIGINS` to the eventual frontend origin. Keep `DEBUG=False` and `SEED_DEMO=false`.
+4. Wait for the service to start. An unauthenticated request to `/api/events` should return HTTP 401.
 
-- This repo pushed to GitHub.
-- A Render account (render.com) and a Vercel account (vercel.com).
-- `openssl` (for generating `SECRET_KEY`), or any random-string generator.
+Plan for a cold start of about one minute on the free web service and a 30-day expiry on the free PostgreSQL database. See [Render's free-tier limits](https://render.com/docs/free).
 
-## 1. Create the Render services from the Blueprint
+## 2. Start the frontend
 
-1. Render dashboard → **New → Blueprint** → pick this repo.
-2. Render reads `render.yaml` and proposes one web service
-   (`ticketbox-api`, Python, `backend/` as root) and one PostgreSQL 16
-   database (`ticketbox-db`). Confirm.
-3. Render prompts for the `sync: false` variables — set them now:
-   - `SECRET_KEY` — generate one: `openssl rand -hex 32` (never reuse
-     the dev default).
-   - `ALLOWED_HOSTS` — the Render hostname, e.g.
-     `ticketbox-api.onrender.com` (the exact hostname is shown on the
-     service page once it is created; if it differs, update the value).
-   - `CORS_ALLOWED_ORIGINS` — leave blank for now; you set it in step 4
-     once the Vercel URL exists.
-4. Deploy. The build command installs requirements **and runs
-   migrations** (`pip install -r requirements.txt && python manage.py
-   migrate`); the start command is
-   `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT`.
-5. Wait for the deploy to go live. Note the service URL, e.g.
-   `https://ticketbox-api.onrender.com`.
+1. Import the repository into Vercel with `frontend` as the root directory. The configuration builds the Vite app and serves the same entry point for client routes.
+2. Set `VITE_API_URL` to the Render service URL with `/api` appended. Deploy and copy the frontend's HTTPS origin into `CORS_ALLOWED_ORIGINS` on Render.
+3. Check a direct visit to `/login`, then sign in and reload `/bookings` and an event detail URL. See [Vercel's Vite SPA routing guide](https://vercel.com/docs/frameworks/frontend/vite#using-vite-to-make-spas).
 
-## 2. Seed the live database
+## 3. Set up an operator and load events
 
-The build runs migrations, but the demo data is seeded by hand, once:
+Register an operator account through the deployed frontend and use a unique password. Promote that existing account with `python manage.py make_admin <operator-email>`, then sign out and back in before creating events in TicketBox.
 
-1. On the Render service page, open the **Shell** tab.
-2. Run:
-   ```bash
-   DEBUG=True SEED_DEMO=true python manage.py seed_demo
-   ```
-   The `DEBUG=True` prefix is needed for this one command only:
-   `seed_demo` refuses to run when `DEBUG` is `False`, and the service
-   itself stays `DEBUG=False`. (`SEED_DEMO` is `"false"` on the service
-   so a redeploy never reseeds the live database.)
-3. Expected output: `Seeded admin admin@ticketbox.dev and 12 events.`
-   The demo admin is `admin@ticketbox.dev` / `Admin@123`.
-4. Sanity-check the API (expect HTTP 401 — the endpoint needs auth,
-   which proves the API is up):
-   ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" https://ticketbox-api.onrender.com/api/events
-   ```
+On a paid Render web service, run the command from the service's shell. For the free service, use a local backend virtual environment connected to the Render database. Temporarily add your IP to the database's external allow list, and set `DATABASE_URL` to its external TLS connection string with `sslmode=require`, `DEBUG=False`, and `SECRET_KEY` to a fresh local management key. Enter credentials through your shell's protected input, then remove the temporary allow-list entry and clear the local variables. Render's free web service has no shell. See [Render shell access](https://render.com/docs/ssh) and [Render Postgres connection controls](https://render.com/docs/postgresql-creating-connecting).
 
-## 3. Create the Vercel frontend
+The local `seed_demo` command is restricted to development. Create a few example events in the deployed Admin page. A useful demo includes an event with several available seats and one whose availability reaches zero after booking.
 
-1. Vercel dashboard → **Add New → Project** → import this repo.
-2. Set **Root Directory** to `frontend` (the config in
-   `frontend/vercel.json` — Vite build `npm run build`, output `dist` —
-   is picked up from there).
-3. In **Environment Variables**, add:
-   - `VITE_API_URL` = `https://ticketbox-api.onrender.com/api`
-     (your Render service URL from step 1, with `/api` on the end).
-     This is deploy-time configuration — no backend URL is hard-coded
-     in the repo.
-4. Deploy and note the Vercel URL, e.g. `https://ticketbox.vercel.app`.
+## 4. Smoke check the preview
 
-## 4. Point the backend at the frontend (CORS)
+Use a separate attendee account to search for an event, book two tickets, view the booking, and cancel it. Confirm the seats return. Also verify that the attendee cannot access the Admin page. The workflow in `.github/workflows/ci.yml` is locally mirrored by the [test report](TEST_REPORT.md).
 
-1. Back in Render, open the `ticketbox-api` service → **Environment**.
-2. Set `CORS_ALLOWED_ORIGINS` to the Vercel URL from step 3, e.g.
-   `https://ticketbox.vercel.app`.
-3. Save — Render redeploys the service with the new value.
-4. Until this is set, the browser frontend is blocked by CORS even
-   though the API itself works.
-
-## 5. Verify the live demo end-to-end
-
-From a fresh browser (no logged-in session):
-
-1. Open the Vercel URL. If the page takes ~50 s to load the first
-   time, that is the free-tier cold start (see the note at the top) —
-   wait, do not redeploy.
-2. **Register** a new account.
-3. Open an event, **book 2 tickets**, check the booking shows in
-   **My bookings**.
-4. **Cancel** the booking and confirm the seats return on the event.
-5. Optionally log in as the demo admin (`admin@ticketbox.dev` /
-   `Admin@123`) and check the **Admin** page loads.
-
-## Known limitations of this setup
-
-- **Static files:** no `collectstatic` / WhiteNoise pipeline is
-  configured (`STATIC_URL` only, no `STATIC_ROOT`), so `collectstatic`
-  is deliberately not run. The API serves no static files and is
-  unaffected; the Django admin's CSS/JS will not load on Render.
-  (The admin UI is not part of the assessed product surface.)
-- **Free-tier sleep:** see the cold-start note at the top.
-- **First GitHub run:** the CI `e2e` job (`.github/workflows/ci.yml`)
-  has never run on GitHub Actions — it is written against the Compose
-  stack and is unverified until the first run there.
+Before operating a public service, use supported runtime pins and configure authentication rate limits, HTTPS settings and monitoring for that environment. Django's built-in admin styling needs a static-file setup if you choose to expose that interface. TicketBox's React Admin page is already part of the Vercel build.

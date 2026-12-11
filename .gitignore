@@ -34,3 +34,7 @@ npm-debug.log*
 
 # Single-click starter's private local PostgreSQL cluster (see start.sh)
 .local-pg/
+
+# Design exploration scratch (danny.md explore-design output is CC BY-NC;
+# keep it out of the MIT assessment bundle)
+design-explorations/
