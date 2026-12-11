@@ -3,14 +3,20 @@ import { useAddSeats } from '../hooks/useAddSeats'
 import type { EventItem } from '../api/events'
 
 const inputClass =
-  'w-20 rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+  'min-h-11 w-20 rounded-lg border border-line bg-card px-2 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
 
 /**
  * Inline add-seats control for one admin table row: a number input plus
  * an "Add seats" button. Validates an integer ≥ 1 client-side; on success
  * the row refreshes via the `['events']` invalidation in useAddSeats.
  */
-export default function AddSeatsControl({ event }: { event: EventItem }) {
+export default function AddSeatsControl({
+  event,
+  idSuffix = 'default',
+}: {
+  event: EventItem
+  idSuffix?: string
+}) {
   const [seats, setSeats] = useState('')
   const [error, setError] = useState<string | null>(null)
   const addSeats = useAddSeats()
@@ -34,11 +40,11 @@ export default function AddSeatsControl({ event }: { event: EventItem }) {
 
   return (
     <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
-      <label htmlFor={`add-seats-${event.id}`} className="sr-only">
+      <label htmlFor={`add-seats-${event.id}-${idSuffix}`} className="sr-only">
         Seats to add for {event.name}
       </label>
       <input
-        id={`add-seats-${event.id}`}
+        id={`add-seats-${event.id}-${idSuffix}`}
         type="number"
         step={1}
         value={seats}
@@ -49,7 +55,7 @@ export default function AddSeatsControl({ event }: { event: EventItem }) {
       <button
         type="submit"
         disabled={addSeats.isPending}
-        className="rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex min-h-11 items-center rounded-lg border border-line bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
       >
         Add seats
       </button>

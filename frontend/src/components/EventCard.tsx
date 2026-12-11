@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import type { EventItem } from '../api/events'
+import { eventHasStarted, useEventStarted } from '../hooks/useEventStarted'
 import { eventDay, eventMonth, formatEventDate, formatINR } from '../utils/format'
 
 interface EventCardProps {
@@ -16,22 +17,20 @@ interface EventCardProps {
 export default function EventCard({ event, onBook }: EventCardProps) {
   const navigate = useNavigate()
   const soldOut = event.is_sold_out || event.seats_available <= 0
-  const started = event.has_started
+  const started = useEventStarted(event.date_time, event.has_started)
   const lowSeats = !soldOut && event.seats_available <= 10
 
-  const label = started
-    ? 'Event started'
+  const { label, reason } = started
+    ? { label: 'Event started', reason: 'This event has already started.' }
     : soldOut
-      ? 'Sold out'
-      : 'Book tickets'
-  const disabled = started || soldOut
-  const reason = started
-    ? 'This event has already started.'
-    : soldOut
-      ? 'No seats are left for this event.'
-      : undefined
+      ? { label: 'Sold out', reason: 'No seats are left for this event.' }
+      : event.is_bookable
+        ? { label: 'Book tickets', reason: undefined }
+        : { label: 'Booking unavailable', reason: 'Tickets cannot be booked for this event.' }
+  const disabled = reason !== undefined
 
   const handleBook = () => {
+    if (disabled || eventHasStarted(event.date_time)) return
     if (onBook) onBook(event)
     else navigate(`/events/${event.id}`)
   }
@@ -42,7 +41,7 @@ export default function EventCard({ event, onBook }: EventCardProps) {
       className="relative flex flex-col overflow-hidden rounded-xl border border-line bg-card text-ink shadow-sm sm:flex-row"
     >
       {/* Date stub */}
-      <div className="flex shrink-0 flex-row items-baseline gap-2 border-b border-dashed border-line px-5 py-4 sm:w-[92px] sm:flex-col sm:items-center sm:justify-center sm:gap-0 sm:border-b-0 sm:border-r sm:px-0">
+      <div className="flex shrink-0 flex-row items-baseline gap-2 border-b border-dashed border-line bg-paper px-5 py-4 text-primary sm:w-[92px] sm:flex-col sm:items-center sm:justify-center sm:gap-0 sm:border-b-0 sm:border-r sm:px-0">
         <span className="font-display text-4xl font-extrabold leading-none tracking-tight">
           {eventDay(event.date_time)}
         </span>
@@ -62,7 +61,7 @@ export default function EventCard({ event, onBook }: EventCardProps) {
                 Sold out
               </span>
             )}
-            <span className="rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-muted">
+            <span className="rounded-full border border-line bg-card px-2.5 py-1 text-xs font-medium capitalize text-muted">
               {event.category}
             </span>
           </span>
@@ -92,7 +91,7 @@ export default function EventCard({ event, onBook }: EventCardProps) {
             disabled={disabled}
             aria-disabled={disabled}
             title={reason}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
           >
             {label}
           </button>

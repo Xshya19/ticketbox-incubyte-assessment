@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import AdminRoute from '../src/components/AdminRoute'
@@ -53,6 +53,87 @@ function pagedResults(results: ReturnType<typeof makeEvent>[], count = 1) {
 }
 
 describe('AdminPage', () => {
+  it('uses API pagination and reports the total event count across pages', async () => {
+    const user = userEvent.setup()
+    mockedUseAuth.mockReturnValue(authValue('admin'))
+    const firstPage = Array.from({ length: 10 }, (_, index) =>
+      makeEvent({
+        id: `event-${index}`,
+        code: `EVT-${index + 1}`,
+        name: `Event ${index + 1}`,
+      }),
+    )
+    const secondPage = [
+      makeEvent({
+        id: 'event-11',
+        code: 'EVT-0011',
+        name: 'Event 11',
+      }),
+    ]
+    mockedListEvents.mockImplementation(async (page = 1) =>
+      pagedResults(page === 1 ? firstPage : secondPage, 11),
+    )
+    renderWithProviders(
+      <AdminRoute>
+        <AdminPage />
+      </AdminRoute>,
+      { route: '/admin' },
+    )
+    expect((await screen.findAllByText('Event 1')).length).toBeGreaterThan(0)
+    expect(screen.getByText('events').closest('p')).toHaveTextContent('11')
+    await user.click(screen.getByRole('button', { name: 'Page 2' }))
+    expect((await screen.findAllByText('Event 11')).length).toBeGreaterThan(0)
+    expect(mockedListEvents).toHaveBeenLastCalledWith(2, 10)
+    expect(screen.getByText('events').closest('p')).toHaveTextContent('11')
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Edit' })
+        .some((link) => link.getAttribute('href') === '/admin/events/event-11/edit'),
+    ).toBe(true)
+  })
+
+  it('returns to the previous page when deleting the only event on the last page', async () => {
+    const user = userEvent.setup()
+    mockedUseAuth.mockReturnValue(authValue('admin'))
+    const firstPage = Array.from({ length: 10 }, (_, index) =>
+      makeEvent({
+        id: `event-${index}`,
+        code: `EVT-${index + 1}`,
+        name: `Event ${index + 1}`,
+      }),
+    )
+    const lastPageEvent = makeEvent({
+      id: 'event-11',
+      code: 'EVT-0011',
+      name: 'Event 11',
+    })
+    let deleted = false
+    mockedListEvents.mockImplementation(async (page = 1) => {
+      if (page === 1) return pagedResults(firstPage, deleted ? 10 : 11)
+      return deleted
+        ? pagedResults([], 10)
+        : pagedResults([lastPageEvent], 11)
+    })
+    mockedDeleteEvent.mockImplementation(async () => {
+      deleted = true
+    })
+    renderWithProviders(
+      <AdminRoute>
+        <AdminPage />
+      </AdminRoute>,
+      { route: '/admin' },
+    )
+    await screen.findAllByText('Event 1')
+    await user.click(screen.getByRole('button', { name: 'Page 2' }))
+    const lastEvent = (await screen.findAllByText('Event 11'))[0]
+    const card = lastEvent.closest('article')!
+    await user.click(within(card).getByRole('button', { name: 'Delete' }))
+    await user.click(screen.getByRole('button', { name: 'Delete event' }))
+    expect((await screen.findAllByText('Event 1')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Event 11')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Page 2' })).not.toBeInTheDocument()
+  })
+
   it('redirects a non-admin to the dashboard with a toast', async () => {
     mockedUseAuth.mockReturnValue(authValue('user'))
     renderWithProviders(
@@ -96,11 +177,12 @@ describe('AdminPage', () => {
       </AdminRoute>,
       { route: '/admin' },
     )
-    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
-    expect(screen.getByText('Jazz Evening')).toBeInTheDocument()
-    expect(screen.getByText('EVT-0001')).toBeInTheDocument()
-    expect(screen.getByText('42/100')).toBeInTheDocument()
-    expect(screen.getByText('10/50')).toBeInTheDocument()
+    const table = await screen.findByRole('table')
+    expect(await within(table).findByText('Rock Night Live')).toBeInTheDocument()
+    expect(within(table).getByText('Jazz Evening')).toBeInTheDocument()
+    expect(within(table).getByText('EVT-0001')).toBeInTheDocument()
+    expect(within(table).getByText('42/100')).toBeInTheDocument()
+    expect(within(table).getByText('10/50')).toBeInTheDocument()
   })
 
   it('shows the API message verbatim when delete is blocked', async () => {
@@ -124,8 +206,9 @@ describe('AdminPage', () => {
       </AdminRoute>,
       { route: '/admin' },
     )
-    await screen.findByText('Rock Night Live')
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    const table = await screen.findByRole('table')
+    await within(table).findByText('Rock Night Live')
+    await user.click(within(table).getByRole('button', { name: 'Delete' }))
     expect(
       await screen.findByText(/delete this event/i),
     ).toBeInTheDocument()
@@ -161,12 +244,15 @@ describe('AdminPage', () => {
       </AdminRoute>,
       { route: '/admin' },
     )
-    await screen.findByText('Rock Night Live')
+    const table = await screen.findByRole('table')
+    await within(table).findByText('Rock Night Live')
     // Tickets sold = (100 − 42) + (50 − 10) = 98.
-    expect(screen.getByText('tickets sold').closest('p')).toHaveTextContent(
-      '98',
-    )
-    expect(screen.getByText('upcoming').closest('p')).toHaveTextContent('2')
+    expect(
+      screen.getByText('tickets sold on this page').closest('p'),
+    ).toHaveTextContent('98')
+    expect(
+      screen.getByText('upcoming on this page').closest('p'),
+    ).toHaveTextContent('2')
     expect(screen.getByText('events').closest('p')).toHaveTextContent('2')
   })
 
@@ -181,12 +267,13 @@ describe('AdminPage', () => {
       </AdminRoute>,
       { route: '/admin' },
     )
-    await screen.findByText('Rock Night Live')
+    const table = await screen.findByRole('table')
+    await within(table).findByText('Rock Night Live')
     await user.type(
-      screen.getByLabelText(/seats to add for rock night live/i),
+      within(table).getByLabelText(/seats to add for rock night live/i),
       '0',
     )
-    await user.click(screen.getByRole('button', { name: /add seats/i }))
+    await user.click(within(table).getByRole('button', { name: /add seats/i }))
     expect(
       await screen.findByText('Enter a whole number of 1 or more.'),
     ).toBeInTheDocument()
@@ -208,12 +295,13 @@ describe('AdminPage', () => {
       </AdminRoute>,
       { route: '/admin' },
     )
-    await screen.findByText('Rock Night Live')
+    const table = await screen.findByRole('table')
+    await within(table).findByText('Rock Night Live')
     await user.type(
-      screen.getByLabelText(/seats to add for rock night live/i),
+      within(table).getByLabelText(/seats to add for rock night live/i),
       '5',
     )
-    await user.click(screen.getByRole('button', { name: /add seats/i }))
+    await user.click(within(table).getByRole('button', { name: /add seats/i }))
     await waitFor(() =>
       expect(mockedAddSeats).toHaveBeenCalledWith(makeEvent().id, 5),
     )

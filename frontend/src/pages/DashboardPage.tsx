@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useEvents } from '../hooks/useEvents'
 import { useSearch } from '../hooks/useSearch'
 import { hasActiveFilters } from '../api/events'
@@ -11,17 +10,27 @@ import Skeleton from '../components/Skeleton'
 const PAGE_SIZE = 10
 
 export default function DashboardPage() {
-  const [page, setPage] = useState(1)
-  const { appliedFilters, applyFilters, clearFilters } = useSearch()
+  const { appliedFilters, page, filterKey, applyFilters, clearFilters, setPage } =
+    useSearch()
   const { data, isLoading, isError, refetch } = useEvents(appliedFilters, page)
   const searching = hasActiveFilters(appliedFilters)
+  const activeFilterLabels = [
+    appliedFilters.q ? `“${appliedFilters.q}”` : null,
+    appliedFilters.category
+      ? appliedFilters.category[0].toUpperCase() +
+        appliedFilters.category.slice(1)
+      : null,
+    appliedFilters.venue ? `Venue: ${appliedFilters.venue}` : null,
+    appliedFilters.date_from ? `From ${appliedFilters.date_from}` : null,
+    appliedFilters.date_to ? `Until ${appliedFilters.date_to}` : null,
+    appliedFilters.min_price ? `Min ₹${appliedFilters.min_price}` : null,
+    appliedFilters.max_price ? `Max ₹${appliedFilters.max_price}` : null,
+  ].filter((label): label is string => Boolean(label))
 
   const handleSearch = (filters: Parameters<typeof applyFilters>[0]) => {
-    setPage(1)
     applyFilters(filters)
   }
   const handleClear = () => {
-    setPage(1)
     clearFilters()
   }
 
@@ -36,6 +45,9 @@ export default function DashboardPage() {
           src="/theater.webp"
           alt=""
           aria-hidden="true"
+          fetchPriority="high"
+          width={1440}
+          height={720}
           className="absolute inset-0 z-0 h-full w-full object-cover object-[64%_48%]"
         />
         <div
@@ -47,7 +59,7 @@ export default function DashboardPage() {
             Find your next great night out.
           </h1>
           <p className="mt-4 max-w-lg text-base leading-relaxed text-white/85 sm:text-lg">
-            Live music, theatre, sport and more—one good plan away.
+            Browse concerts, theatre and sports near you.
           </p>
           <a
             href="#event-search"
@@ -59,7 +71,12 @@ export default function DashboardPage() {
       </section>
 
       <div id="event-search" className="mt-6 scroll-mt-4">
-        <SearchFilters onSearch={handleSearch} onClear={handleClear} />
+        <SearchFilters
+          key={filterKey}
+          initialFilters={appliedFilters}
+          onSearch={handleSearch}
+          onClear={handleClear}
+        />
       </div>
 
       <div className="mt-6">
@@ -76,7 +93,7 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               Retry
             </button>
@@ -109,9 +126,36 @@ export default function DashboardPage() {
           )
         ) : (
           <>
-            <p className="mb-4 text-sm text-muted" aria-live="polite">
-              {data.count} {data.count === 1 ? 'event' : 'events'}
-            </p>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold tracking-tight">
+                  {searching ? 'Events that match' : 'Upcoming events'}
+                </h2>
+                <p className="mt-1 text-sm text-muted" aria-live="polite">
+                  {data.count} {data.count === 1 ? 'event' : 'events'}
+                </p>
+              </div>
+              {searching && (
+                <div className="flex max-w-full flex-wrap items-center gap-2">
+                  <span className="sr-only">Active filters</span>
+                  {activeFilterLabels.map((label) => (
+                    <span
+                      key={label}
+                      className="rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-muted"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={handleClear}
+                    className="min-h-11 rounded-lg px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  >
+                    Clear all
+                  </button>
+                </div>
+              )}
+            </div>
             <div
               data-testid="event-grid"
               className="grid grid-cols-1 gap-6 md:grid-cols-2 wide:grid-cols-3"

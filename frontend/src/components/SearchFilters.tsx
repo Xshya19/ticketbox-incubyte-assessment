@@ -10,7 +10,7 @@ interface SearchFiltersProps {
 const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'other']
 
 const inputClass =
-  'w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+  'min-h-11 w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
 
 /**
  * Search + filter bar. All fields are controlled and filters apply on
@@ -72,8 +72,16 @@ export default function SearchFilters({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="rounded-xl border border-line bg-card p-4"
+      className="rounded-2xl border border-line bg-card p-4 shadow-sm sm:p-5"
     >
+      <div className="mb-4">
+        <h2 className="font-display text-xl font-bold tracking-tight">
+          Find an event
+        </h2>
+        <p className="mt-1 text-sm text-muted">
+          Narrow the lineup by name, venue, date, or ticket price.
+        </p>
+      </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <label htmlFor="search-q" className="mb-1 block text-sm font-medium">
@@ -197,14 +205,14 @@ export default function SearchFilters({
       <div className="mt-4 flex gap-3">
         <button
           type="submit"
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="min-h-11 rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           Search
         </button>
         <button
           type="button"
           onClick={handleClear}
-          className="rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="min-h-11 rounded-lg border border-line bg-card px-5 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           Clear filters
         </button>

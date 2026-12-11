@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { authReturnPath } from '../auth/returnPath'
 import { useAuth } from '../hooks/useAuth'
 import { parseApiError } from '../utils/formErrors'
 
 const inputClass =
-  'w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+  'min-h-11 w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
 
 export default function RegisterPage() {
   const { register } = useAuth()
   const navigate = useNavigate()
+  const { state } = useLocation()
   const [email, setEmail] = useState('')
   const [fullName, setFullName] = useState('')
   const [password, setPassword] = useState('')
@@ -26,7 +28,7 @@ export default function RegisterPage() {
     }
     try {
       await register(email, fullName, password, password2)
-      navigate('/')
+      navigate(authReturnPath(state), { replace: true })
     } catch (err) {
       const parsed = parseApiError(err)
       setError(parsed.message)
@@ -129,14 +131,14 @@ export default function RegisterPage() {
           </div>
           <button
             type="submit"
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             Create account
           </button>
         </form>
         <p className="mt-4 text-sm text-muted">
           Already have an account?{' '}
-          <Link to="/login" className="font-medium text-primary underline">
+          <Link to="/login" state={state} className="font-medium text-primary underline">
             Log in
           </Link>
         </p>

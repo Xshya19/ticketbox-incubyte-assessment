@@ -36,6 +36,24 @@ describe('EventDetailPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('groups ticket selection and live pricing in a named booking panel', async () => {
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    renderWithProviders(
+      <Routes>
+        <Route path="/events/:id" element={<EventDetailPage />} />
+      </Routes>,
+      { route: '/events/11111111-1111-1111-1111-111111111111' },
+    )
+
+    const panel = await screen.findByRole('complementary', {
+      name: /booking panel/i,
+    })
+    expect(panel).toContainElement(
+      screen.getByRole('heading', { name: 'Book tickets' }),
+    )
+    expect(panel).toContainElement(screen.getByText(/× 1 =/))
+  })
+
   it('shows a confirm modal with the total before booking', async () => {
     const user = userEvent.setup()
     mockedGetEvent.mockResolvedValue(makeEvent())
@@ -197,7 +215,7 @@ describe('EventDetailPage', () => {
     expect(seats.className).toContain('text-amber')
   })
 
-  it('shows "No seats left" in muted text when sold out', async () => {
+  it('shows "No seats left" in danger text when sold out', async () => {
     mockedGetEvent.mockResolvedValue(
       makeEvent({ seats_available: 0, is_sold_out: true }),
     )
@@ -209,7 +227,7 @@ describe('EventDetailPage', () => {
     )
     await screen.findByText('Rock Night Live')
     const seats = screen.getByText('No seats left')
-    expect(seats.className).toContain('text-muted')
+    expect(seats.className).toContain('text-danger')
     expect(seats.className).not.toContain('text-teal')
   })
 

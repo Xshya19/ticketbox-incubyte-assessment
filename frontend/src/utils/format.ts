@@ -19,9 +19,20 @@ const MONTHS = [
   'Dec',
 ]
 
-export function formatINR(value: string | number): string {
-  const n = Number(value)
-  return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+/** Format API decimal strings using exact paise arithmetic for whole-ticket quantities. */
+export function formatINR(value: string | number, quantity = 1): string {
+  const decimal = typeof value === 'string' && /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(value)
+  if (!decimal || !Number.isSafeInteger(quantity)) {
+    const amount = Number(value) * quantity
+    return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+  }
+
+  const [, sign, rupees, paise = ''] = decimal
+  const totalPaise = BigInt(rupees + paise.padEnd(2, '0')) * BigInt(Math.abs(quantity))
+  const negative = (sign === '-') !== (quantity < 0 || Object.is(quantity, -0))
+  const whole = (totalPaise / 100n).toLocaleString('en-IN')
+  const fraction = String(totalPaise % 100n).padStart(2, '0').replace(/0+$/, '')
+  return `₹${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`
 }
 
 export function formatEventDate(dateTime: string): string {
@@ -30,7 +41,7 @@ export function formatEventDate(dateTime: string): string {
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12
   const ampm = hour24 < 12 ? 'AM' : 'PM'
   const minutes = String(d.getMinutes()).padStart(2, '0')
-  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} · ${hour12}:${minutes} ${ampm}`
+  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} at ${hour12}:${minutes} ${ampm}`
 }
 
 export function eventDay(dateTime: string): string {

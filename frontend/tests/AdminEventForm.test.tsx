@@ -95,9 +95,10 @@ describe('AdminEventForm', () => {
 
   it('edit mode pre-fills the form and submits the original date_time unchanged when only the name changes', async () => {
     const user = userEvent.setup()
-    mockedGetEvent.mockResolvedValue(makeEvent())
+    const event = makeEvent({ date_time: '2026-12-20T13:30:00Z' })
+    mockedGetEvent.mockResolvedValue(event)
     mockedUpdateEvent.mockResolvedValue({
-      ...makeEvent(),
+      ...event,
       name: 'Rock Night Live Edited',
     })
     renderWithProviders(
@@ -108,7 +109,7 @@ describe('AdminEventForm', () => {
         />
         <Route path="/admin" element={<p>Admin page</p>} />
       </Routes>,
-      { route: `/admin/events/${makeEvent().id}/edit` },
+      { route: `/admin/events/${event.id}/edit` },
     )
     const dateInput = (await screen.findByLabelText(
       /date and time/i,
@@ -129,7 +130,7 @@ describe('AdminEventForm', () => {
     await user.click(screen.getByRole('button', { name: /save changes/i }))
     await waitFor(() => expect(mockedUpdateEvent).toHaveBeenCalled())
     expect(mockedUpdateEvent).toHaveBeenCalledWith(
-      makeEvent().id,
+      event.id,
       expect.objectContaining({
         code: 'EVT-0001',
         name: 'Rock Night Live Edited',
@@ -139,7 +140,7 @@ describe('AdminEventForm', () => {
     // milliseconds (…T13:30:00.000Z), so compare parsed times, not strings.
     const submitted = mockedUpdateEvent.mock.calls[0][1]
     expect(new Date(submitted.date_time).getTime()).toBe(
-      new Date(makeEvent().date_time).getTime(),
+      new Date(event.date_time).getTime(),
     )
   })
 

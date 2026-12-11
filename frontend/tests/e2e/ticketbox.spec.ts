@@ -6,6 +6,7 @@ import {
   TestContext,
   bookTicketsOnDetail,
   createEvent,
+  futureEventLocalDate,
   getEventSeats,
   loginViaUI,
   openEventDetail,
@@ -19,9 +20,8 @@ import {
 /**
  * TicketBox end-to-end smoke tests (Phase 6, §7.3): six scenarios
  * against the real running stack — Django runserver on :8000, Vite dev
- * on :5173, native PostgreSQL dev database. Each test creates its own
- * users and events with run-unique identifiers and deletes what it
- * created in `finally`; the seeded demo events are never touched.
+ * on :5173 and a disposable PostgreSQL database. Each test creates
+ * its own users and events and cleans up through the public API.
  */
 
 test('1. register → browse events → open detail → book 2 tickets → see booking in My Bookings', async ({
@@ -138,7 +138,7 @@ test('4. admin creates event → appears on dashboard', async ({
     await page.getByLabel('Event code').fill(code)
     await page.getByLabel('Event name').fill(name)
     await page.getByLabel('Venue').fill('Admin Test Hall, Bhuj')
-    await page.getByLabel('Date and time').fill('2027-06-20T19:00')
+    await page.getByLabel('Date and time').fill(futureEventLocalDate())
     await page.getByLabel('Ticket price (₹)').fill('499')
     await page.getByLabel('Seats available').fill('30')
     await page.getByRole('button', { name: 'Create event' }).click()

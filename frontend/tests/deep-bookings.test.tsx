@@ -2,6 +2,8 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
+import { AuthContext } from '../src/auth/context'
+import type { AuthUser } from '../src/api/auth'
 import MyBookingsPage from '../src/pages/MyBookingsPage'
 import { makeBooking, renderWithProviders } from './test-utils'
 
@@ -22,14 +24,35 @@ function pagedResults(
   return { count, next: null, previous: null, results }
 }
 
-function renderBookings() {
-  return renderWithProviders(
-    <Routes>
-      <Route path="/bookings" element={<MyBookingsPage />} />
-      <Route path="/" element={<div>Dashboard home</div>} />
-    </Routes>,
-    { route: '/bookings' },
+function BookingRoutes({ user }: { user: AuthUser }) {
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        isAuthenticated: true,
+        isLoading: false,
+        login: vi.fn(),
+        register: vi.fn(),
+        logout: vi.fn(),
+      }}
+    >
+      <Routes>
+        <Route path="/bookings" element={<MyBookingsPage />} />
+        <Route path="/" element={<div>Dashboard home</div>} />
+      </Routes>
+    </AuthContext.Provider>
   )
+}
+
+const defaultUser: AuthUser = {
+  id: 'user-1',
+  email: 'user@example.com',
+  full_name: 'Test User',
+  role: 'user',
+}
+
+function renderBookings(user = defaultUser) {
+  return renderWithProviders(<BookingRoutes user={user} />, { route: '/bookings' })
 }
 
 beforeEach(() => {
@@ -37,6 +60,34 @@ beforeEach(() => {
 })
 
 describe('MyBookingsPage (deep)', () => {
+  it('does not show the previous account bookings after an account change', async () => {
+    mockedListMyBookings
+      .mockResolvedValueOnce(
+        pagedResults([
+          makeBooking({
+            event: {
+              ...makeBooking().event,
+              name: 'Account A private event',
+            },
+          }),
+        ], 1),
+      )
+      .mockResolvedValueOnce(pagedResults([], 0))
+
+    const rendered = renderBookings(defaultUser)
+    expect(await screen.findByText('Account A private event')).toBeInTheDocument()
+
+    rendered.rerender(
+      <BookingRoutes
+        user={{ ...defaultUser, id: 'user-2', email: 'other@example.com' }}
+      />,
+    )
+
+    expect(await screen.findByText(/you have no bookings yet/i)).toBeInTheDocument()
+    expect(screen.queryByText('Account A private event')).not.toBeInTheDocument()
+    expect(mockedListMyBookings).toHaveBeenNthCalledWith(2, 1)
+  })
+
   it('shows a skeleton while loading', () => {
     mockedListMyBookings.mockReturnValue(new Promise(() => {}))
     renderBookings()

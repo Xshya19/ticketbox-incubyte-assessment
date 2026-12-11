@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { AuthContext, type AuthContextValue } from '../src/auth/context'
 import MyBookingsPage from '../src/pages/MyBookingsPage'
 import { makeBooking, renderWithProviders } from './test-utils'
 
@@ -18,6 +19,22 @@ function pagedResults(results: ReturnType<typeof makeBooking>[], count = 1) {
   return { count, next: null, previous: null, results }
 }
 
+function renderBookings() {
+  const session: AuthContextValue = {
+    user: { id: 'user-1', email: 'user@example.com', full_name: 'Test User', role: 'user' },
+    isAuthenticated: true,
+    isLoading: false,
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+  }
+  return renderWithProviders(
+    <AuthContext.Provider value={session}>
+      <MyBookingsPage />
+    </AuthContext.Provider>,
+  )
+}
+
 describe('MyBookingsPage', () => {
   it('lists bookings newest first', async () => {
     const newer = makeBooking({
@@ -33,7 +50,7 @@ describe('MyBookingsPage', () => {
     })
     const older = makeBooking({ booked_at: '2026-12-10T10:00:00Z' })
     mockedListMyBookings.mockResolvedValue(pagedResults([newer, older], 2))
-    renderWithProviders(<MyBookingsPage />)
+    renderBookings()
     const newerEl = await screen.findByText('Jazz Evening')
     const olderEl = screen.getByText('Rock Night Live')
     expect(
@@ -55,7 +72,7 @@ describe('MyBookingsPage', () => {
       .mockResolvedValueOnce(pagedResults([cancelled]))
     mockedCancelBooking.mockResolvedValue(cancelled)
 
-    renderWithProviders(<MyBookingsPage />)
+    renderBookings()
     await screen.findByText('Rock Night Live')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(
@@ -80,7 +97,7 @@ describe('MyBookingsPage', () => {
       cancelled_at: '2026-12-11T10:00:00Z',
     })
     mockedListMyBookings.mockResolvedValue(pagedResults([cancelled]))
-    renderWithProviders(<MyBookingsPage />)
+    renderBookings()
     expect(await screen.findByText(/cancelled/i)).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Cancel' }),

@@ -38,7 +38,7 @@ vi.mock('../src/api/bookings', () => ({
   cancelBooking: vi.fn(),
 }))
 
-import { refreshAuth } from '../src/api/auth'
+import { login, refreshAuth } from '../src/api/auth'
 import { listEvents } from '../src/api/events'
 
 const mockedRefreshAuth = vi.mocked(refreshAuth)
@@ -97,6 +97,23 @@ describe('App routing (deep)', () => {
     window.history.pushState({}, '', '/bookings')
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+  })
+
+  it('returns to a shared event search after login', async () => {
+    const user = userEvent.setup()
+    vi.mocked(login).mockResolvedValue({
+      access: 'new-access',
+      refresh: 'new-refresh',
+      user: { id: 'u2', email: 'other@example.com', full_name: 'Other User', role: 'user' },
+    })
+    window.history.pushState({}, '', '/?q=concert&page=2#event-search')
+    render(<App />)
+    await user.type(await screen.findByLabelText(/email/i), 'other@example.com')
+    await user.type(screen.getByLabelText(/password/i), 'ExamplePass123')
+    await user.click(screen.getByRole('button', { name: 'Log in' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    expect(window.location.search).toBe('?q=concert&page=2')
+    expect(window.location.hash).toBe('#event-search')
   })
 
   it('a logged-in non-admin visiting /admin lands on the dashboard with a toast', async () => {

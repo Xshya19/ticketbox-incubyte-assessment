@@ -4,18 +4,27 @@ import { expect } from '@playwright/test'
 /**
  * Shared helpers for the TicketBox E2E suite (Phase 6).
  *
- * Every test creates its OWN users and events with run-unique identifiers
- * and deletes what it created in `finally` (cancel the test user's
- * bookings first — an event with confirmed bookings cannot be deleted).
- * The 12 seeded demo events are never touched, and the database is never
- * wiped. Setup steps that are not the behaviour under test go through
- * the API; the behaviour under test goes through the UI.
+ * Tests create users and events with run-unique identifiers. Cleanup
+ * cancels bookings and deletes temporary events. Use a disposable
+ * database because temporary accounts are kept for the duration of the run.
+ * Setup goes through the API and the behavior under test through the UI.
  */
 
 export const API_URL = 'http://localhost:8000/api'
 export const ADMIN_EMAIL = 'admin@ticketbox.dev'
 export const ADMIN_PASSWORD = 'Admin@123'
 export const TEST_PASSWORD = 'Str0ng!Pass-2026'
+
+function futureEventDate(): Date {
+  return new Date(Date.now() + 30 * 86_400_000)
+}
+
+export function futureEventLocalDate(): string {
+  const date = futureEventDate()
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16)
+}
 
 /** Short run-unique suffix, safe in emails, event names and codes. */
 export function runId(): string {
@@ -64,7 +73,7 @@ export async function createEvent(
       name: overrides.name ?? `E2E Gala ${suffix}`,
       venue: overrides.venue ?? 'E2E Test Hall, Bhuj',
       category: overrides.category ?? 'concert',
-      date_time: overrides.date_time ?? '2027-06-15T19:00:00Z',
+      date_time: overrides.date_time ?? futureEventDate().toISOString(),
       ticket_price: overrides.ticket_price ?? '250.00',
       seats_available: overrides.seats_available ?? 20,
     },

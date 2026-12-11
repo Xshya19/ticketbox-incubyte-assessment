@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 interface ConfirmModalProps {
   open: boolean
@@ -10,6 +10,21 @@ interface ConfirmModalProps {
   confirmDisabled?: boolean
   onConfirm: () => void
   onCancel: () => void
+}
+
+function requestFrame(callback: FrameRequestCallback): number {
+  if (typeof window.requestAnimationFrame === 'function') {
+    return window.requestAnimationFrame(callback)
+  }
+  return window.setTimeout(() => callback(0), 0)
+}
+
+function cancelFrame(frame: number): void {
+  if (typeof window.cancelAnimationFrame === 'function') {
+    window.cancelAnimationFrame(frame)
+  } else {
+    window.clearTimeout(frame)
+  }
 }
 
 /**
@@ -26,6 +41,11 @@ export default function ConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  const [isMounted, setIsMounted] = useState(open)
+  const [isVisible, setIsVisible] = useState(false)
+  const isMountedRef = useRef(open)
+  const closeTimerRef = useRef<number | null>(null)
+  const openFrameRef = useRef<number | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
@@ -33,7 +53,72 @@ export default function ConfirmModal({
   onCancelRef.current = onCancel
 
   useEffect(() => {
-    if (!open) return
+    if (open) {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current)
+        closeTimerRef.current = null
+      }
+      if (openFrameRef.current !== null) {
+        cancelFrame(openFrameRef.current)
+        openFrameRef.current = null
+      }
+
+      isMountedRef.current = true
+      setIsMounted(true)
+      const reducedMotion =
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+      if (reducedMotion) {
+        setIsVisible(true)
+        return
+      }
+
+      setIsVisible(false)
+      openFrameRef.current = requestFrame(() => {
+        openFrameRef.current = null
+        setIsVisible(true)
+      })
+      return () => {
+        if (openFrameRef.current !== null) {
+          cancelFrame(openFrameRef.current)
+          openFrameRef.current = null
+        }
+      }
+    }
+
+    setIsVisible(false)
+    if (!isMountedRef.current) return
+
+    const reducedMotion =
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    if (reducedMotion) {
+      isMountedRef.current = false
+      setIsMounted(false)
+      return
+    }
+
+    const closeMs =
+      Number.parseFloat(
+        window
+          .getComputedStyle(document.documentElement)
+          .getPropertyValue('--modal-close-dur'),
+      ) || 150
+    const timer = window.setTimeout(() => {
+      closeTimerRef.current = null
+      isMountedRef.current = false
+      setIsMounted(false)
+    }, closeMs)
+    closeTimerRef.current = timer
+
+    return () => {
+      if (closeTimerRef.current === timer) {
+        window.clearTimeout(timer)
+        closeTimerRef.current = null
+      }
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open || !isMounted) return
     const activeElement = document.activeElement
     openerRef.current =
       activeElement instanceof HTMLElement && activeElement !== document.body
@@ -69,21 +154,28 @@ export default function ConfirmModal({
       if (openerRef.current?.isConnected) openerRef.current.focus()
       openerRef.current = null
     }
-  }, [open])
+  }, [open, isMounted])
 
-  if (!open) return null
+  if (!isMounted) return null
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4"
-      onClick={onCancel}
+      className={`fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4 ${
+        open ? '' : 'pointer-events-none'
+      }`}
+      aria-hidden={!open}
+      inert={!open}
+      onClick={open ? onCancel : undefined}
     >
       <div
         ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
+        data-testid="confirm-modal"
+        role={open ? 'dialog' : undefined}
+        aria-modal={open ? 'true' : undefined}
         aria-label={title}
-        className="w-full max-w-md rounded-xl border border-line bg-card p-6 text-ink shadow-lg"
+        className={`t-modal w-full max-w-md rounded-xl border border-line bg-card p-6 text-ink shadow-lg ${
+          open ? (isVisible ? 'is-open' : '') : 'is-closing'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="font-display text-xl font-bold">{title}</h2>
@@ -92,7 +184,7 @@ export default function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="inline-flex min-h-11 items-center rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             {cancelLabel}
           </button>
@@ -102,7 +194,7 @@ export default function ConfirmModal({
             onClick={onConfirm}
             disabled={confirmDisabled}
             aria-disabled={confirmDisabled}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
           >
             {confirmLabel}
           </button>

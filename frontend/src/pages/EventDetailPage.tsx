@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getEvent, getApiErrorMessage } from '../api/events'
 import { useBookTicket } from '../hooks/useBookTicket'
+import { eventHasStarted, useEventStarted } from '../hooks/useEventStarted'
 import { useToast } from '../hooks/useToast'
 import ConfirmModal from '../components/ConfirmModal'
 import BookingConfirmation from '../components/BookingConfirmation'
@@ -37,6 +38,14 @@ export default function EventDetailPage() {
     staleTime: 30_000,
     enabled: Boolean(id),
   })
+  const soldOut =
+    event !== undefined && (event.is_sold_out || event.seats_available <= 0)
+  const started = useEventStarted(event?.date_time, event?.has_started)
+  const bookable = event?.is_bookable === true && !soldOut && !started
+
+  useEffect(() => {
+    if (!bookable) setPendingCount(null)
+  }, [bookable])
 
   if (isLoading) {
     return (
@@ -60,7 +69,7 @@ export default function EventDetailPage() {
         <button
           type="button"
           onClick={() => void refetch()}
-          className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           Retry
         </button>
@@ -68,17 +77,16 @@ export default function EventDetailPage() {
     )
   }
 
-  const soldOut = event.is_sold_out || event.seats_available <= 0
-  const started = event.has_started
   const lowSeats = !soldOut && event.seats_available <= 10
-  const bookable = event.is_bookable && !soldOut && !started
   const total =
     pendingCount === null
       ? null
-      : formatINR(Number(event.ticket_price) * pendingCount)
+      : formatINR(event.ticket_price, pendingCount)
 
   const confirmBooking = () => {
-    if (pendingCount === null) return
+    if (pendingCount === null || !bookable || eventHasStarted(event.date_time)) {
+      return
+    }
     // Guard against double activation (double-click / double Enter)
     // while the booking request is in flight — a second mutation would
     // create a second booking and decrement seats twice.
@@ -110,81 +118,119 @@ export default function EventDetailPage() {
           message={confirmation.message}
         />
       )}
-      <article className="rounded-xl border border-line bg-card p-6">
-        <div className="flex flex-col gap-6 sm:flex-row">
-          <div className="flex shrink-0 flex-row items-baseline gap-2 sm:w-[92px] sm:flex-col sm:items-center sm:justify-start sm:gap-0">
-            <span className="font-display text-5xl font-extrabold leading-none tracking-tight">
-              {eventDay(event.date_time)}
-            </span>
-            <span className="font-display text-base font-bold tracking-wide text-muted">
-              {eventMonth(event.date_time)}
-            </span>
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
-              <h1 className="font-display text-3xl font-extrabold tracking-tight">
-                {event.name}
-              </h1>
-              <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-muted">
-                {event.category}
-              </span>
+      <article className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_340px]">
+          <section
+            aria-label="Event details"
+            className="p-5 sm:p-7 lg:p-8"
+          >
+            <div className="flex items-start gap-4 sm:gap-6">
+              <div className="flex h-20 w-[72px] shrink-0 flex-col items-center justify-center rounded-xl border border-line bg-paper text-primary sm:h-24 sm:w-[92px]">
+                <span className="font-display text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">
+                  {eventDay(event.date_time)}
+                </span>
+                <span className="mt-1 font-display text-xs font-bold tracking-wide text-muted sm:text-sm">
+                  {eventMonth(event.date_time)}
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between">
+                  <h1 className="min-w-0 font-display text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere] sm:flex-1 sm:text-4xl">
+                    {event.name}
+                  </h1>
+                  <span className="shrink-0 rounded-full border border-line bg-paper px-2.5 py-1 text-xs font-medium capitalize text-muted">
+                    {event.category}
+                  </span>
+                </div>
+                <p className="mt-3 text-base font-medium text-ink">
+                  {event.venue}
+                </p>
+                <p className="mt-1 text-sm text-muted">
+                  {formatEventDate(event.date_time)}
+                </p>
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  <span className="font-display text-2xl font-bold tracking-tight text-primary">
+                    {formatINR(event.ticket_price)}
+                  </span>
+                  {/* Seat status stays explicit and uses the same colors as event cards. */}
+                  {started ? (
+                    <span className="rounded-full border border-line bg-paper px-3 py-1 text-xs font-semibold text-muted">
+                      Event started
+                    </span>
+                  ) : soldOut ? (
+                    <span className="rounded-full bg-danger/10 px-3 py-1 text-xs font-semibold text-danger">
+                      No seats left
+                    </span>
+                  ) : lowSeats ? (
+                    <span className="rounded-full bg-amber/10 px-3 py-1 text-xs font-semibold text-amber">
+                      Only {event.seats_available} left
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-teal/10 px-3 py-1 text-xs font-semibold text-teal">
+                      {event.seats_available} seats left
+                    </span>
+                  )}
+                </div>
+                <p className="mt-5 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-4 text-xs text-muted">
+                  <span>Event code {event.code}</span>
+                  <span>{event.total_seats} total seats</span>
+                </p>
+              </div>
             </div>
-            <p className="mt-1 text-muted">{event.venue}</p>
-            <p className="mt-1 text-muted">
-              {formatEventDate(event.date_time)}
-            </p>
-            <p className="mt-2 text-lg">
-              <span className="font-semibold text-primary">
-                {formatINR(event.ticket_price)}
-              </span>
-              {/* Seats state, mirroring EventCard: sold out is muted,
-                  ≤ 10 seats is amber, a started event is unbookable. */}
-              {started ? (
-                <span className="ml-3 text-sm font-medium text-muted">
-                  Event started
-                </span>
-              ) : soldOut ? (
-                <span className="ml-3 text-sm font-medium text-muted">
-                  No seats left
-                </span>
-              ) : lowSeats ? (
-                <span className="ml-3 text-sm font-medium text-amber">
-                  Only {event.seats_available} left
-                </span>
-              ) : (
-                <span className="ml-3 text-sm font-medium text-teal">
-                  {event.seats_available} seats left
-                </span>
-              )}
-            </p>
-            <p className="mt-1 text-sm text-muted">
-              <span>Event code {event.code}</span>
-              <span className="ml-2">{event.total_seats} total seats</span>
-            </p>
-          </div>
-        </div>
+          </section>
 
-        <div className="mt-8 border-t border-line pt-6">
-          <h2 className="font-display text-xl font-bold">Book tickets</h2>
-          {bookable ? (
-            <div className="mt-4">
-              <TicketPicker event={event} onConfirm={setPendingCount} />
-            </div>
-          ) : (
-            <p className="mt-2 text-sm text-muted">
-              {started
-                ? 'This event has already started.'
-                : 'This event is sold out.'}
-            </p>
-          )}
+          <aside
+            aria-label="Booking panel"
+            className="border-t border-line bg-paper/70 p-5 sm:p-7 lg:border-l lg:border-t-0 lg:p-8"
+          >
+            <h2 className="font-display text-xl font-bold">
+              Book tickets
+            </h2>
+            {bookable ? (
+              <>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  Choose a quantity and review your total before confirming.
+                </p>
+                <div className="mt-5">
+                  <TicketPicker
+                    event={event}
+                    onConfirm={(count) => {
+                      if (!eventHasStarted(event.date_time)) setPendingCount(count)
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <p role="status" className="mt-2 text-sm text-muted">
+                  {started
+                    ? 'This event has already started.'
+                    : soldOut
+                      ? 'This event is sold out.'
+                      : 'Tickets cannot be booked for this event.'}
+                </p>
+                {started && (
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    title="This event has already started."
+                    className="mt-4 min-h-11 cursor-not-allowed rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white opacity-50"
+                  >
+                    Book tickets
+                  </button>
+                )}
+              </>
+            )}
+          </aside>
         </div>
       </article>
 
       <ConfirmModal
-        open={pendingCount !== null}
+        open={pendingCount !== null && bookable}
         title="Confirm booking"
         confirmLabel="Confirm"
-        confirmDisabled={bookTicket.isPending}
+        confirmDisabled={bookTicket.isPending || !bookable}
         onConfirm={confirmBooking}
         onCancel={() => setPendingCount(null)}
       >

@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { authReturnPath } from '../auth/returnPath'
 import { useAuth } from '../hooks/useAuth'
 import { parseApiError } from '../utils/formErrors'
 
 const inputClass =
-  'w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+  'min-h-11 w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus'
 
 export default function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const { state } = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -23,7 +25,7 @@ export default function LoginPage() {
     setFieldErrors({})
     try {
       await login(email, password)
-      navigate('/')
+      navigate(authReturnPath(state), { replace: true })
     } catch (err) {
       const parsed = parseApiError(err)
       setError(parsed.message)
@@ -86,14 +88,14 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             {isSubmitting ? 'Logging in…' : 'Log in'}
           </button>
         </form>
         <p className="mt-4 text-sm text-muted">
           No account yet?{' '}
-          <Link to="/register" className="font-medium text-primary underline">
+          <Link to="/register" state={state} className="font-medium text-primary underline">
             Create an account
           </Link>
         </p>

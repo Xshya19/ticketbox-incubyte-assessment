@@ -68,6 +68,30 @@ describe('TicketPicker', () => {
     expect(screen.getByText(/₹1,500 × 2 = ₹3,000/)).toBeInTheDocument()
   })
 
+  it('keeps a large live booking total exact', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TicketPicker
+        event={makeEvent({
+          ticket_price: '99999999.99',
+          seats_available: 2_147_483_647,
+        })}
+        onConfirm={vi.fn()}
+      />,
+    )
+    const input = screen.getByLabelText(/number of tickets/i)
+    await user.clear(input)
+    await user.type(input, '2147483647')
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          element.textContent ===
+            '₹9,99,99,999.99 × 2147483647 = ₹2,14,74,83,64,67,85,25,163.53',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('calls onConfirm with the count when booking is submitted', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn()

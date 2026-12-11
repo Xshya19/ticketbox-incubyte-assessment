@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './hooks/useAuth'
@@ -38,31 +38,36 @@ function NotFoundPage() {
 
 function Header() {
   const { user, logout } = useAuth()
+  const queryClient = useQueryClient()
+  const handleLogout = () => {
+    queryClient.removeQueries({ queryKey: ['bookings', 'me'] })
+    logout()
+  }
   return (
     <header className="border-b border-line bg-card">
-      <div className="mx-auto flex max-w-[1200px] items-center justify-between px-6 py-3 font-sans text-ink">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-2 px-4 py-2 font-sans text-ink sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-3">
         <Link
           to="/"
-          className="font-display text-xl font-extrabold tracking-tight"
+          className="inline-flex min-h-11 items-center font-display text-xl font-extrabold tracking-tight"
         >
           TicketBox
         </Link>
         {user && (
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-3">
             <nav
               aria-label="Account navigation"
-              className="flex items-center gap-3"
+              className="flex items-center gap-1 sm:gap-3"
             >
               <Link
                 to="/bookings"
-                className="text-sm font-medium text-ink hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm font-medium text-ink hover:bg-paper hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 My bookings
               </Link>
               {user.role === 'admin' && (
                 <Link
                   to="/admin"
-                  className="text-sm font-medium text-ink hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm font-medium text-ink hover:bg-paper hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   Admin
                 </Link>
@@ -73,8 +78,8 @@ function Header() {
             </span>
             <button
               type="button"
-              onClick={logout}
-              className="rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              onClick={handleLogout}
+              className="inline-flex min-h-11 items-center rounded-lg border border-line bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               Log out
             </button>

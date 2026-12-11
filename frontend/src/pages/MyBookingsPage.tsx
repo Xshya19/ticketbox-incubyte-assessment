@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getApiErrorMessage, type Booking } from '../api/events'
+import { useAuth } from '../hooks/useAuth'
+import { getApiErrorMessage } from '../api/events'
 import { useCancelBooking } from '../hooks/useCancelBooking'
+import { eventHasStarted, useEventStarted } from '../hooks/useEventStarted'
 import { useMyBookings } from '../hooks/useMyBookings'
 import BookingCard from '../components/BookingCard'
 import ConfirmModal from '../components/ConfirmModal'
@@ -13,18 +15,31 @@ const PAGE_SIZE = 10
 
 export default function MyBookingsPage() {
   const [page, setPage] = useState(1)
-  const [cancelling, setCancelling] = useState<Booking | null>(null)
+  const [cancellingId, setCancellingId] = useState<string | null>(null)
   const navigate = useNavigate()
-  const { data, isLoading, isError, error, refetch } = useMyBookings(page)
+  const { user } = useAuth()
+  const { data, isLoading, isError, error, refetch } = useMyBookings(
+    user?.id ?? null,
+    page,
+  )
   const cancelBooking = useCancelBooking()
+  const cancelling = data?.results.find((booking) => booking.id === cancellingId)
+  const started = useEventStarted(cancelling?.event.date_time)
+  const canCancel =
+    cancelling?.can_cancel === true && cancelling.status === 'confirmed' && !started
+
+  useEffect(() => {
+    if (!canCancel) setCancellingId(null)
+  }, [canCancel])
 
   const confirmCancel = () => {
-    if (!cancelling) return
+    if (!cancelling || !canCancel || eventHasStarted(cancelling.event.date_time)) {
+      return
+    }
     // Guard against double activation while the cancel is in flight.
     if (cancelBooking.isPending) return
-    const booking = cancelling
-    cancelBooking.mutate(booking, {
-      onSuccess: () => setCancelling(null),
+    cancelBooking.mutate(cancelling, {
+      onSuccess: () => setCancellingId(null),
     })
   }
 
@@ -53,7 +68,7 @@ export default function MyBookingsPage() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               Retry
             </button>
@@ -75,7 +90,7 @@ export default function MyBookingsPage() {
                 <BookingCard
                   key={booking.id}
                   booking={booking}
-                  onCancel={setCancelling}
+                  onCancel={(selection) => setCancellingId(selection.id)}
                 />
               ))}
             </div>
@@ -91,13 +106,13 @@ export default function MyBookingsPage() {
       </div>
 
       <ConfirmModal
-        open={cancelling !== null}
+        open={canCancel}
         title="Cancel booking"
         confirmLabel="Cancel booking"
         cancelLabel="Keep booking"
-        confirmDisabled={cancelBooking.isPending}
+        confirmDisabled={cancelBooking.isPending || !canCancel}
         onConfirm={confirmCancel}
-        onCancel={() => setCancelling(null)}
+        onCancel={() => setCancellingId(null)}
       >
         <p>
           {cancelling?.tickets}{' '}

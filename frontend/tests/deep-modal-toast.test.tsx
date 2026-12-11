@@ -1,6 +1,13 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { useState } from 'react'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ConfirmModal from '../src/components/ConfirmModal'
 import { ToastProvider } from '../src/components/Toast'
@@ -101,6 +108,40 @@ describe('ConfirmModal (deep)', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(opener).toHaveFocus()
+  })
+
+  it('uses the modal transition and keeps the surface mounted through close', async () => {
+    const user = userEvent.setup()
+    function ModalHarness() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open confirmation
+          </button>
+          <ConfirmModal
+            open={open}
+            title="Delete event"
+            onConfirm={() => setOpen(false)}
+            onCancel={() => setOpen(false)}
+          >
+            <p>Are you sure?</p>
+          </ConfirmModal>
+        </>
+      )
+    }
+
+    render(<ModalHarness />)
+    await user.click(screen.getByRole('button', { name: 'Open confirmation' }))
+    const dialog = await screen.findByTestId('confirm-modal')
+    await waitFor(() => expect(dialog).toHaveClass('t-modal', 'is-open'))
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(dialog).toHaveClass('is-closing')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByTestId('confirm-modal')).not.toBeInTheDocument(),
+    )
   })
 
   it('Tab from the last focusable element wraps to the first (focus trap)', async () => {

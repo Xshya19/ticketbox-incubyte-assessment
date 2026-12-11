@@ -149,6 +149,129 @@ describe('apiClient token handling (deep)', () => {
     expect(localStorage.getItem(USER_KEY)).toBeNull()
   })
 
+  it.each(['success', 'failure'])(
+    'ignores a delayed refresh %s from the previous session',
+    async (outcome) => {
+      localStorage.setItem(ACCESS_TOKEN_KEY, 'old-access')
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'old-refresh')
+      const pendingRefresh = Promise.withResolvers<void>()
+      const requests: string[] = []
+      apiClient.defaults.adapter = adapterFor((config) => {
+        requests.push(config.url ?? '')
+        if (config.url === '/auth/refresh') {
+          return pendingRefresh.promise.then(() =>
+            outcome === 'success'
+              ? ok({ access: 'refreshed-old-access' }, config)
+              : unauthorized(config),
+          )
+        }
+        return requests.length === 1
+          ? unauthorized(config)
+          : ok({ ok: true }, config)
+      })
+
+      const result = apiClient.get('/events').catch((error: unknown) => error)
+      await vi.waitFor(() => {
+        expect(requests).toEqual(['/events', '/auth/refresh'])
+      })
+      const newUser = JSON.stringify({
+        id: 'new-user',
+        email: 'new@example.com',
+        full_name: 'New User',
+        role: 'user',
+      })
+      localStorage.setItem(ACCESS_TOKEN_KEY, 'new-access')
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'new-refresh')
+      localStorage.setItem(USER_KEY, newUser)
+      pendingRefresh.resolve()
+
+      const response = await result
+      expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('new-access')
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('new-refresh')
+      expect(localStorage.getItem(USER_KEY)).toBe(newUser)
+      expect(requests).toEqual(['/events', '/auth/refresh'])
+      expect(response).toMatchObject({ response: { status: 401 } })
+    },
+  )
+
+  it('lets a new session refresh while the previous session is still refreshing', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'old-access')
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'old-refresh')
+    const oldRefresh = Promise.withResolvers<void>()
+    const refreshes: string[] = []
+    apiClient.defaults.adapter = adapterFor((config) => {
+      if (config.url === '/auth/refresh') {
+        const { refresh } = JSON.parse(String(config.data)) as { refresh: string }
+        refreshes.push(refresh)
+        if (refresh === 'old-refresh') {
+          return oldRefresh.promise.then(() =>
+            ok({ access: 'refreshed-old-access' }, config),
+          )
+        }
+        return ok({ access: 'refreshed-new-access' }, config)
+      }
+      return config.headers?.Authorization === 'Bearer refreshed-new-access'
+        ? ok({ ok: true }, config)
+        : unauthorized(config)
+    })
+
+    const oldRequest = apiClient.get('/events').catch((error: unknown) => error)
+    await vi.waitFor(() => expect(refreshes).toEqual(['old-refresh']))
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'new-access')
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'new-refresh')
+    const newRequest = apiClient.get('/events').catch((error: unknown) => error)
+
+    try {
+      await vi.waitFor(() => {
+        expect(refreshes).toEqual(['old-refresh', 'new-refresh'])
+      })
+      expect(await newRequest).toMatchObject({ data: { ok: true } })
+    } finally {
+      oldRefresh.resolve()
+      await Promise.all([oldRequest, newRequest])
+    }
+
+    expect(await oldRequest).toMatchObject({ response: { status: 401 } })
+    expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('refreshed-new-access')
+  })
+
+  it.each(['initial', 'retried'])(
+    'ignores a delayed 401 from the previous session’s %s request',
+    async (attempt) => {
+      localStorage.setItem(ACCESS_TOKEN_KEY, 'old-access')
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'old-refresh')
+      const pendingRequest = Promise.withResolvers<void>()
+      const requests: unknown[] = []
+      apiClient.defaults.adapter = adapterFor((config) => {
+        if (config.url === '/auth/refresh') {
+          return ok({ access: 'refreshed-old-access' }, config)
+        }
+        requests.push(config.headers?.Authorization)
+        if (requests.length === (attempt === 'initial' ? 1 : 2)) {
+          return pendingRequest.promise.then(() => unauthorized(config))
+        }
+        return unauthorized(config)
+      })
+
+      const result = apiClient.get('/events').catch((error: unknown) => error)
+      await vi.waitFor(() => {
+        expect(requests).toEqual(
+          attempt === 'initial'
+            ? ['Bearer old-access']
+            : ['Bearer old-access', 'Bearer refreshed-old-access'],
+        )
+      })
+      localStorage.setItem(ACCESS_TOKEN_KEY, 'new-access')
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'new-refresh')
+      pendingRequest.resolve()
+
+      expect(await result).toMatchObject({ response: { status: 401 } })
+      expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('new-access')
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('new-refresh')
+      expect(requests).not.toContain('Bearer new-access')
+    },
+  )
+
   it('does not redirect when already on /login (no redirect loop)', async () => {
     window.history.pushState({}, '', '/login')
     localStorage.setItem(ACCESS_TOKEN_KEY, 'old-access')

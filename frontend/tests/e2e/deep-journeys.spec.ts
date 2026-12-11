@@ -12,6 +12,7 @@ import {
   TestContext,
   bookTicketsOnDetail,
   createEvent,
+  futureEventLocalDate,
   getEventSeats,
   loginViaUI,
   openEventDetail,
@@ -25,11 +26,9 @@ import {
 /**
  * Deep-journey E2E tests (domain 06): full user/admin journeys plus
  * unhappy paths, against the real running stack — Django runserver on
- * :8000, Vite dev on :5173, native PostgreSQL dev database. Each test
- * creates its own users and events with run-unique identifiers and
- * deletes what it created in `finally`; the seeded demo events are
- * never touched. Happy paths assert zero console errors, zero page
- * errors and zero failed API requests.
+ * :8000, Vite dev on :5173, and a disposable PostgreSQL database.
+ * Tests create unique records and use the API for cleanup. Happy paths
+ * assert zero console errors, page errors and failed API requests.
  */
 
 interface ConsoleWatch {
@@ -124,7 +123,7 @@ test('D1. full journey: register → search → book → cancel → rebook freed
     ctx.setUserToken(await storedAccessToken(page))
 
     const card = await searchEventCard(page, event.name)
-    await expect(card).toContainText('5 seats left')
+    await expect(card).toContainText('Only 5 left')
 
     await openEventDetail(page, event.name)
     await bookTicketsOnDetail(page, event.name, 3)
@@ -235,7 +234,11 @@ test('D5. search with no results → empty state → Clear filters restores the 
 }) => {
   const ctx = new TestContext(request)
   try {
-    const event = await ctx.trackEvent(await createEvent(request))
+    const event = await ctx.trackEvent(
+      await createEvent(request, {
+        date_time: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      }),
+    )
     await registerViaUI(page, `deep-${runId().toLowerCase()}@ticketbox.test`)
     ctx.setUserToken(await storedAccessToken(page))
 
@@ -291,6 +294,7 @@ test('D6. booking with invalid counts via the UI clamps instead of submitting ba
 
     // Empty input resets to 1.
     await countInput.fill('')
+    await countInput.blur()
     await expect(countInput).toHaveValue('1')
 
     // The stepper cannot go below 1 or above the seats left.
@@ -382,7 +386,7 @@ test('D8. admin create → edit → delete blocked with bookings → delete allo
     await page.getByLabel('Event code').fill(code)
     await page.getByLabel('Event name').fill(name)
     await page.getByLabel('Venue').fill('Deep Test Hall, Bhuj')
-    await page.getByLabel('Date and time').fill('2027-06-20T19:00')
+    await page.getByLabel('Date and time').fill(futureEventLocalDate())
     await page.getByLabel('Ticket price (₹)').fill('499')
     await page.getByLabel('Seats available').fill('10')
     await page.getByRole('button', { name: 'Create event' }).click()

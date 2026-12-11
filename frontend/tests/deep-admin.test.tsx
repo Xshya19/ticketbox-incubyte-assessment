@@ -87,7 +87,8 @@ describe('AdminPage (deep)', () => {
       await screen.findByText(/couldn't load events/i),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /retry/i }))
-    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
+    const table = await screen.findByRole('table')
+    expect(await within(table).findByText('Rock Night Live')).toBeInTheDocument()
   })
 
   it('counts row: past events are excluded from "upcoming" but counted in tickets sold', async () => {
@@ -101,16 +102,17 @@ describe('AdminPage (deep)', () => {
     const future = makeEvent({ seats_available: 42, total_seats: 100 })
     mockedListEvents.mockResolvedValue(pagedResults([past, future], 2))
     renderAdmin()
-    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
+    const table = await screen.findByRole('table')
+    expect(await within(table).findByText('Rock Night Live')).toBeInTheDocument()
     // 2 events, 1 upcoming, tickets sold = (50-10) + (100-42) = 98
     expect(screen.getByText('events').closest('p')).toHaveTextContent(
       '2 events',
     )
-    expect(screen.getByText('upcoming').closest('p')).toHaveTextContent(
-      '1 upcoming',
+    expect(screen.getByText('upcoming on this page').closest('p')).toHaveTextContent(
+      '1 upcoming on this page',
     )
-    expect(screen.getByText('tickets sold').closest('p')).toHaveTextContent(
-      '98 tickets sold',
+    expect(screen.getByText('tickets sold on this page').closest('p')).toHaveTextContent(
+      '98 tickets sold on this page',
     )
   })
 
@@ -122,8 +124,9 @@ describe('AdminPage (deep)', () => {
       .mockResolvedValueOnce(pagedResults([], 0))
     mockedDeleteEvent.mockResolvedValue(undefined)
     renderAdmin()
-    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^delete$/i }))
+    const table = await screen.findByRole('table')
+    expect(await within(table).findByText('Rock Night Live')).toBeInTheDocument()
+    await user.click(within(table).getByRole('button', { name: /^delete$/i }))
     expect(
       await screen.findByRole('dialog', { name: /delete event/i }),
     ).toBeInTheDocument()
@@ -161,13 +164,14 @@ describe('AdminPage (deep)', () => {
       .mockResolvedValueOnce(pagedResults([restocked], 1))
     mockedAddSeats.mockResolvedValue(restocked)
     renderAdmin()
-    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
-    expect(screen.getByText('0/50')).toBeInTheDocument()
+    const table = await screen.findByRole('table')
+    expect(await within(table).findByText('Rock Night Live')).toBeInTheDocument()
+    expect(within(table).getByText('0/50')).toBeInTheDocument()
     await user.type(
-      screen.getByLabelText(/seats to add for rock night live/i),
+      within(table).getByLabelText(/seats to add for rock night live/i),
       '20',
     )
-    await user.click(screen.getByRole('button', { name: /add seats/i }))
+    await user.click(within(table).getByRole('button', { name: /add seats/i }))
     await waitFor(() =>
       expect(mockedAddSeats).toHaveBeenCalledWith(soldOut.id, 20),
     )
@@ -177,17 +181,18 @@ describe('AdminPage (deep)', () => {
         'Added 20 seats to Rock Night Live',
       ),
     ).toBeInTheDocument()
-    expect(await screen.findByText('20/70')).toBeInTheDocument()
+    expect(await within(table).findByText('20/70')).toBeInTheDocument()
   })
 
   it('add seats rejects 0, fractions and blanks without calling the API', async () => {
     const user = userEvent.setup()
     mockedListEvents.mockResolvedValue(pagedResults([makeEvent()], 1))
     renderAdmin()
-    await screen.findByText('Rock Night Live')
-    const input = screen.getByLabelText(/seats to add for rock night live/i)
+    const table = await screen.findByRole('table')
+    await within(table).findByText('Rock Night Live')
+    const input = within(table).getByLabelText(/seats to add for rock night live/i)
     await user.type(input, '0')
-    await user.click(screen.getByRole('button', { name: /add seats/i }))
+    await user.click(within(table).getByRole('button', { name: /add seats/i }))
     expect(
       await screen.findByText(/whole number of 1 or more/i),
     ).toBeInTheDocument()
@@ -210,8 +215,9 @@ describe('AdminPage (deep)', () => {
       },
     })
     renderAdmin()
-    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^delete$/i }))
+    const table = await screen.findByRole('table')
+    expect(await within(table).findByText('Rock Night Live')).toBeInTheDocument()
+    await user.click(within(table).getByRole('button', { name: /^delete$/i }))
     await user.click(
       screen.getByRole('button', { name: /^delete event$/i }),
     )
@@ -221,7 +227,7 @@ describe('AdminPage (deep)', () => {
         'This event has confirmed bookings and cannot be deleted.',
       ),
     ).toBeInTheDocument()
-    expect(screen.getByText('Rock Night Live')).toBeInTheDocument()
+    expect(within(table).getByText('Rock Night Live')).toBeInTheDocument()
   })
 })
 

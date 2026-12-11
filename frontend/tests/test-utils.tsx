@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { ToastProvider } from '../src/components/Toast'
 import type { Booking, EventItem } from '../src/api/events'
 
+const upcomingEventDate = new Date(new Date().getFullYear() + 1, 11, 20, 12).toISOString()
+
 export function makeBooking(overrides: Partial<Booking> = {}): Booking {
   return {
     id: '22222222-2222-2222-2222-222222222222',
@@ -13,7 +15,7 @@ export function makeBooking(overrides: Partial<Booking> = {}): Booking {
       code: 'EVT-0001',
       name: 'Rock Night Live',
       venue: 'Town Hall, Bhuj',
-      date_time: '2026-12-20T13:30:00Z',
+      date_time: upcomingEventDate,
     },
     tickets: 2,
     total_price: '3000.00',
@@ -32,7 +34,7 @@ export function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
     name: 'Rock Night Live',
     venue: 'Town Hall, Bhuj',
     category: 'concert',
-    date_time: '2026-12-20T13:30:00Z',
+    date_time: upcomingEventDate,
     ticket_price: '1500.00',
     seats_available: 42,
     total_seats: 100,

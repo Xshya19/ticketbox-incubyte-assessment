@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -11,25 +11,22 @@ import { useToast } from '../hooks/useToast'
 import AddSeatsControl from '../components/AddSeatsControl'
 import ConfirmModal from '../components/ConfirmModal'
 import EmptyState from '../components/EmptyState'
+import Pagination from '../components/Pagination'
 import Skeleton from '../components/Skeleton'
 import { formatEventDate, formatINR } from '../utils/format'
 
-// The backend caps page_size at 50, so the admin table fetches one page of
-// up to 50 events and the counts row below is computed from that page.
-const ADMIN_PAGE_SIZE = 50
+const ADMIN_PAGE_SIZE = 10
 
 export default function AdminPage() {
   const { showToast } = useToast()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [deleting, setDeleting] = useState<EventItem | null>(null)
+  const [page, setPage] = useState(1)
 
-  // The key is distinct from the dashboard's ['events', filters, page]:
-  // this fetch asks for page_size 50 and must not share the dashboard's
-  // 10-per-page cache entry (same key would serve the dashboard page).
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['events', 'admin'],
-    queryFn: () => listEvents(1, ADMIN_PAGE_SIZE),
+    queryKey: ['events', 'admin', page],
+    queryFn: () => listEvents(page, ADMIN_PAGE_SIZE),
     staleTime: 30_000,
   })
 
@@ -51,9 +48,17 @@ export default function AdminPage() {
   })
 
   const events = data?.results ?? []
-  // Counts are computed client-side from the fetched events list.
-  // Tickets sold = Σ(total_seats − seats_available): seats currently held.
-  const totalEvents = events.length
+  const totalEvents = data?.count ?? 0
+  const totalPages = Math.ceil(totalEvents / ADMIN_PAGE_SIZE)
+
+  // A deletion can leave the current page beyond the new last page. Move
+  // back to the last valid page so the admin never gets stuck on an empty one.
+  useEffect(() => {
+    if (totalPages > 0 && page > totalPages) setPage(totalPages)
+  }, [page, totalPages])
+
+  // These metrics can only be derived from the current API page. Their labels
+  // make that scope clear; totalEvents comes from the API's full result count.
   const upcomingEvents = events.filter(
     (event) => new Date(event.date_time) > new Date(),
   ).length
@@ -73,7 +78,7 @@ export default function AdminPage() {
         </div>
         <Link
           to="/admin/events/new"
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           Add event
         </Link>
@@ -95,47 +100,103 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               Retry
             </button>
           </div>
-        ) : events.length === 0 ? (
+        ) : totalEvents === 0 ? (
           <EmptyState
             title="No events yet."
             message="There are no events yet. Create the first one."
             actionLabel="Add event"
             onAction={() => navigate('/admin/events/new')}
           />
+        ) : events.length === 0 ? (
+          <Skeleton />
         ) : (
           <>
             <div
-              className="mb-4 flex flex-wrap gap-6 text-sm"
+              className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3"
               aria-live="polite"
             >
-              <p>
-                <span className="font-display text-lg font-bold">
+              <p className="rounded-xl border border-line bg-card px-4 py-3 text-sm shadow-sm">
+                <span className="font-display text-2xl font-bold text-ink">
                   {totalEvents}
                 </span>{' '}
                 <span className="text-muted">
                   {totalEvents === 1 ? 'event' : 'events'}
                 </span>
               </p>
-              <p>
-                <span className="font-display text-lg font-bold">
+              <p className="rounded-xl border border-line bg-card px-4 py-3 text-sm shadow-sm">
+                <span className="font-display text-2xl font-bold text-ink">
                   {upcomingEvents}
                 </span>{' '}
-                <span className="text-muted">upcoming</span>
+                <span className="text-muted">upcoming on this page</span>
               </p>
-              <p>
-                <span className="font-display text-lg font-bold">
+              <p className="rounded-xl border border-line bg-card px-4 py-3 text-sm shadow-sm">
+                <span className="font-display text-2xl font-bold text-primary">
                   {ticketsSold}
                 </span>{' '}
-                <span className="text-muted">tickets sold</span>
+                <span className="text-muted">tickets sold on this page</span>
               </p>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-line bg-card">
+            <div className="space-y-3 lg:hidden">
+              {events.map((event) => (
+                <article
+                  key={event.id}
+                  className="rounded-xl border border-line bg-card p-4 shadow-sm"
+                >
+                  <p className="font-mono text-xs font-medium tracking-wide text-muted">
+                    {event.code}
+                  </p>
+                  <h2 className="mt-1 font-display text-lg font-bold leading-snug">
+                    {event.name}
+                  </h2>
+                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                    <div>
+                      <dt className="text-xs font-medium text-muted">
+                        Date
+                      </dt>
+                      <dd className="mt-0.5">{formatEventDate(event.date_time)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-medium text-muted">
+                        Price
+                      </dt>
+                      <dd className="mt-0.5">{formatINR(event.ticket_price)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-medium text-muted">
+                        Seats left
+                      </dt>
+                      <dd className="mt-0.5">
+                        {event.seats_available}/{event.total_seats}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                    <Link
+                      to={`/admin/events/${event.id}/edit`}
+                      className="inline-flex min-h-11 items-center rounded-lg border border-line bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    >
+                      Edit
+                    </Link>
+                    <AddSeatsControl event={event} idSuffix="mobile" />
+                    <button
+                      type="button"
+                      onClick={() => setDeleting(event)}
+                      className="inline-flex min-h-11 items-center rounded-lg border border-danger/40 bg-card px-3 py-2 text-sm font-medium text-danger hover:bg-danger/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <div className="hidden overflow-x-auto rounded-xl border border-line bg-card shadow-sm lg:block">
               <table className="w-full min-w-[760px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-line text-muted">
@@ -180,15 +241,15 @@ export default function AdminPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             to={`/admin/events/${event.id}/edit`}
-                            className="rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                            className="inline-flex min-h-11 items-center rounded-lg border border-line bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                           >
                             Edit
                           </Link>
-                          <AddSeatsControl event={event} />
+                          <AddSeatsControl event={event} idSuffix="table" />
                           <button
                             type="button"
                             onClick={() => setDeleting(event)}
-                            className="rounded-lg border border-danger/40 bg-card px-3 py-1.5 text-sm font-medium text-danger hover:bg-danger/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                            className="inline-flex min-h-11 items-center rounded-lg border border-danger/40 bg-card px-3 py-2 text-sm font-medium text-danger hover:bg-danger/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                           >
                             Delete
                           </button>
@@ -202,6 +263,16 @@ export default function AdminPage() {
           </>
         )}
       </div>
+
+      {!isLoading && !isError && totalPages > 1 && (
+        <div className="mt-6">
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
+        </div>
+      )}
 
       <ConfirmModal
         open={deleting !== null}

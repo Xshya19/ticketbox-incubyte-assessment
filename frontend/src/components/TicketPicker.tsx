@@ -53,7 +53,7 @@ export default function TicketPicker({ event, onConfirm }: TicketPickerProps) {
   }
 
   const unit = formatINR(event.ticket_price)
-  const total = formatINR(Number(event.ticket_price) * count)
+  const total = formatINR(event.ticket_price, count)
 
   return (
     <div className="flex flex-col gap-3">
@@ -63,7 +63,7 @@ export default function TicketPicker({ event, onConfirm }: TicketPickerProps) {
           aria-label="Decrease tickets"
           disabled={count <= 1}
           onClick={() => handleStep(-1)}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-card text-xl font-semibold text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-card text-xl font-semibold text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
         >
           −
         </button>
@@ -81,14 +81,14 @@ export default function TicketPicker({ event, onConfirm }: TicketPickerProps) {
           onBlur={() => {
             if (inputValue === '') setInputValue(String(count))
           }}
-          className="w-20 rounded-lg border border-line bg-card px-3 py-2 text-center text-base font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="min-h-11 w-20 rounded-lg border border-line bg-card px-3 py-2 text-center text-base font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         />
         <button
           type="button"
           aria-label="Increase tickets"
           disabled={count >= max}
           onClick={() => handleStep(1)}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-card text-xl font-semibold text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-card text-xl font-semibold text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
         >
           +
         </button>
@@ -98,13 +98,16 @@ export default function TicketPicker({ event, onConfirm }: TicketPickerProps) {
           {message}
         </p>
       )}
-      <p className="text-base font-semibold text-ink" aria-live="polite">
+      <p
+        className="text-base font-semibold text-ink tabular-nums [overflow-wrap:anywhere]"
+        aria-live="polite"
+      >
         {unit} × {count} = {total}
       </p>
       <button
         type="button"
         onClick={() => onConfirm(count)}
-        className="self-start rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        className="inline-flex min-h-11 self-start items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97]"
       >
         Book {count} {count === 1 ? 'ticket' : 'tickets'}
       </button>
