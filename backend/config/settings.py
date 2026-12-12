@@ -25,6 +25,7 @@ def _env_bool(name: str, default: bool = False) -> bool:
 # Fail closed: DEBUG defaults to False; local development sets DEBUG=True
 # via .env (see .env.example and start.sh).
 DEBUG = _env_bool("DEBUG", default=False)
+VERCEL_DEPLOYMENT = _env_bool("VERCEL", default=False)
 
 DEV_SECRET_KEY = "django-insecure-dev-only-change-me-in-production"
 # The dev-default SECRET_KEY is usable only when DEBUG is True (local
@@ -102,7 +103,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR.parent / "frontend" / "dist"] if VERCEL_DEPLOYMENT else [],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -164,7 +165,12 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+if VERCEL_DEPLOYMENT:
+    # Vercel collects these files into its CDN build output. Keep the
+    # React app's Vite assets alongside Django's own static assets.
+    STATICFILES_DIRS = [BASE_DIR.parent / "frontend" / "dist"]
+    STATIC_ROOT = BASE_DIR / "static_collected"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

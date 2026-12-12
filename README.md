@@ -265,7 +265,7 @@ Captured from the running app with seeded events and synthetic accounts in a dis
 
 ## Deployment
 
-An optional hosted review setup pairs Vercel, Render and Neon. The project contains a Render Blueprint and Vercel configuration. Follow the [deployment guide](docs/deploy.md) to connect your service accounts and persistent free-tier Neon database. **No live deployment is configured yet.** The free services can sleep, pause or change limits. Check them before the judging window.
+An optional hosted review setup uses one Vercel project for the React app and Django API, with Neon PostgreSQL for persistent data. Follow the [deployment guide](docs/deploy.md) to connect the repository and configure the free-tier database. **No live deployment is configured yet.** Free services can pause or change limits. Check them before the judging window.
 
 ## My AI Usage
 

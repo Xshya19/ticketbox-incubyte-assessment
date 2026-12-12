@@ -1,0 +1,4 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm --prefix frontend ci --no-fund --no-audit && VITE_API_URL=/api VITE_ASSET_BASE=/static/ npm --prefix frontend run build"
+}
