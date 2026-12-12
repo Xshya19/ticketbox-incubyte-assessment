@@ -2,7 +2,7 @@
 
 The hosted preview uses **one Vercel project** for the React site and Django API, with Neon PostgreSQL as the persistent database. Vercel detects Django from the root `manage.py`, serves collected React and Django static files through its CDN, and routes application requests through Django. The combined layout has been verified locally. This is a low-traffic review environment; free plans have usage limits and do not promise permanent uptime.
 
-The app has not been deployed yet. You need accounts at GitHub, Neon and Vercel.
+The demo is deployed at `https://ticketbox-incubyte-assessment.vercel.app/`. You need accounts at GitHub, Neon and Vercel to create your own deployment.
 
 ## 1. Connect the repository
 
@@ -28,36 +28,13 @@ Create a Neon Free project, add a database, and copy its **pooled** PostgreSQL c
 
    Keep the Neon connection string and Django secret private. Vercel sets its own `VERCEL` environment flag. The build command sets the frontend API and static asset paths for the shared domain.
 
-5. Run Django migrations once against the new Neon database from the repository root, then deploy:
-
-   ```bash
-   export DATABASE_URL='paste the Neon pooled connection string'
-   export SECRET_KEY="$(openssl rand -hex 32)"
-   export DEBUG=False
-   python manage.py migrate --noinput
-   unset DATABASE_URL SECRET_KEY DEBUG
-   ```
-
-   The build runs `npm ci` in `frontend`, builds the frontend, and Vercel's Django integration runs `collectstatic`. Open `/`, `/login`, and `/api/events` when deployment finishes. The unauthenticated API request should return HTTP 401 JSON.
+5. Deploy. On production builds, the build command applies database migrations and creates the documented attendee and organizer reviewer accounts. Vercel's Django integration runs `collectstatic`. Open `/`, `/login`, and `/api/events` when deployment finishes. The unauthenticated API request should return HTTP 401 JSON.
 
 Vercel supports Django through its Python runtime and serves collected static files on the CDN. See [Vercel's Django support](https://vercel.com/changelog/zero-configuration-django-support), [Python runtime](https://vercel.com/docs/functions/runtimes/python), and [Hobby plan limits and terms](https://vercel.com/docs/plans/hobby). Hobby is for personal, noncommercial use.
 
-## 4. Create reviewer accounts and events
+## 4. Review the app and create events
 
-Register a regular user in the deployed app and check that they can search, book, view the pass and cancel a ticket.
-
-For the admin review, register an operator account and promote it from a local checkout connected to Neon:
-
-```bash
-cd backend
-export DATABASE_URL='paste the Neon pooled connection string'
-export SECRET_KEY="$(openssl rand -hex 32)"
-export DEBUG=False
-python manage.py make_admin reviewer@example.com
-unset DATABASE_URL SECRET_KEY DEBUG
-```
-
-Replace the example email with the operator account created in the app. The promotion command changes the account role in the shared production database. Use a unique password. The demo password `Admin@123` is for local development seeding and is not configured in production. Sign out and back in after promotion, then create a few review events in Admin.
+Use the shared attendee and organizer credentials listed near the demo link in the README. The attendee can search, book, view the pass and cancel a ticket. The organizer can open Admin to create, edit and delete events and manage seats. These are public assessment accounts, so their data is shared and mutable.
 
 ## 5. Check the deployed app
 
