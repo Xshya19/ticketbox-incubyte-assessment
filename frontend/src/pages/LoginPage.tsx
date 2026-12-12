@@ -23,15 +23,14 @@ export default function LoginPage() {
     else if (fieldErrors.password) passwordRef.current?.focus()
   }, [fieldErrors])
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
+  const signIn = async (loginEmail: string, loginPassword: string, destination: string) => {
     if (isSubmitting) return
     setIsSubmitting(true)
     setError('')
     setFieldErrors({})
     try {
-      await login(email, password)
-      navigate(authReturnPath(state), { replace: true })
+      await login(loginEmail, loginPassword)
+      navigate(destination, { replace: true })
     } catch (err) {
       const parsed = parseApiError(err)
       setError(parsed.message)
@@ -39,6 +38,11 @@ export default function LoginPage() {
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    void signIn(email, password, authReturnPath(state))
   }
 
   return (
@@ -101,6 +105,27 @@ export default function LoginPage() {
           {isSubmitting ? 'Logging in…' : 'Log in'}
         </button>
       </form>
+      <div className="mt-6 border-t border-line pt-5">
+        <p className="mb-3 text-center text-sm font-semibold text-muted">Explore the demo</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => void signIn('userdemo@ticketbox.demo', 'userdemo', '/')}
+            className="tb-secondary min-h-11 px-3 text-sm"
+          >
+            Continue as attendee
+          </button>
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => void signIn('admindemo@ticketbox.demo', 'admindemo', '/admin')}
+            className="tb-secondary min-h-11 px-3 text-sm"
+          >
+            Continue as admin
+          </button>
+        </div>
+      </div>
     </AuthLayout>
   )
 }
