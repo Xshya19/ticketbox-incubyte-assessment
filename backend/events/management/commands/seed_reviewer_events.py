@@ -17,7 +17,7 @@ class Command(BaseCommand):
         if os.environ.get("VERCEL_ENV") != "production":
             raise CommandError("Reviewer events may only be seeded in Vercel production.")
 
-        organizer = CustomUser.objects.get(email="organizer@ticketbox.demo")
+        organizer = CustomUser.objects.get(email="admindemo@ticketbox.demo")
         for code, name, venue, category, offset, price, seats, total in DEMO_EVENTS:
             Event.objects.get_or_create(
                 code=code,
