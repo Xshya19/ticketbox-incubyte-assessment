@@ -2,6 +2,8 @@
 
 > TicketBox is an event booking app for the Incubyte TDD Kata. It runs locally with Django, PostgreSQL, React, TypeScript and Tailwind. See the [current design review](docs/frontend-visual-refresh.md), [test results](docs/TEST_REPORT.md), and [screenshots](#screenshots).
 
+**[Open the live TicketBox demo](https://ticketbox-incubyte-assessment.vercel.app/)**
+
 ## What this is
 
 Attendees can register, browse and filter events, book tickets and cancel before the event starts. Each booking includes a group QR pass that staff can verify. Organizers can create, edit and delete events and replenish seats. PostgreSQL enforces inventory rules under concurrent requests. The [frontend audit](docs/frontend-visual-refresh.md) records the design decisions and the [assessment audit](docs/assessment-audit.md) maps the brief to the code.
@@ -265,7 +267,7 @@ Captured from the running app with seeded events and synthetic accounts in a dis
 
 ## Deployment
 
-An optional hosted review setup uses one Vercel project for the React app and Django API, with Neon PostgreSQL for persistent data. Follow the [deployment guide](docs/deploy.md) to connect the repository and configure the free-tier database. **No live deployment is configured yet.** Free services can pause or change limits. Check them before the judging window.
+The live demo runs the React app and Django API in one Vercel project, with Neon PostgreSQL for persistent data. See the [deployment guide](docs/deploy.md) to set up your own instance.
 
 ## My AI Usage
 
