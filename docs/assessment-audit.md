@@ -24,6 +24,7 @@ The four-page assessment calls for a full-stack ticket booking system, a Git his
 - The list available to organizers covers upcoming events. The app refuses to delete an event with confirmed bookings. Deletion can remove cancelled history for that event. An archive and durable cancelled history would need a product decision and another data model change.
 - Repeat demo seeding inserts missing fixtures while preserving existing reservations and inventory. Use a fresh demo database when you need fixture dates relative to today.
 - The stored assessment PDF is timestamped December 10, 2026 at 10:27 CST. The initial repository commit `321490f` was made at 11:27 CST the same day. The recorded assessment file therefore predates the fresh repository's first commit by one hour. The original invitation timestamp and actual submission link are unavailable in the files here. Upload the regenerated bundle through the link in your invitation.
+- The submitted commit is `b9d274bb662a3c69017ddba5f469c9f2475f5288`. The bundle is generated from that revision and verifies locally.
 
 ## Work handed to agents
 

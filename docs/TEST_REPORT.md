@@ -4,6 +4,8 @@
 
 Verified the current frontend pass on 12 December 2026 UTC with PostgreSQL and system Chromium. Browser tests ran from an isolated source copy with a fresh `npm ci` install. The Django suite used the project virtual environment. All test data came from disposable databases and synthetic accounts.
 
+Submission commit: `b9d274bb662a3c69017ddba5f469c9f2475f5288`. The bundle is generated from this commit.
+
 | Suite | Passed | Coverage or scope |
 | --- | ---: | --- |
 | Django and PostgreSQL | 660 | 97.26% statement coverage, above the 90% project threshold |
