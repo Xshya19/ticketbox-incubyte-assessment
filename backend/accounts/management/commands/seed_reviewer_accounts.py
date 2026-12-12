@@ -20,6 +20,18 @@ REVIEWER_ACCOUNTS = (
         "password": "AdA0BorHrD8CAJTDPwbeUCLs",
         "role": CustomUser.Role.ADMIN,
     },
+    {
+        "email": "userdemo@ticketbox.demo",
+        "full_name": "TicketBox Sample Attendee",
+        "password": "userdemo",
+        "role": CustomUser.Role.USER,
+    },
+    {
+        "email": "admindemo@ticketbox.demo",
+        "full_name": "TicketBox Sample Organizer",
+        "password": "admindemo",
+        "role": CustomUser.Role.ADMIN,
+    },
 )
 
 
