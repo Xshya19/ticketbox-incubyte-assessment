@@ -1,8 +1,11 @@
 # TicketBox — Event Ticket Booking System
 
-> TicketBox is an event booking app for the Incubyte TDD Kata. It runs locally with Django, PostgreSQL, React, TypeScript and Tailwind. See the [current design review](docs/frontend-visual-refresh.md), [test results](docs/TEST_REPORT.md), and [screenshots](#screenshots).
+> [!TIP]
+> **Live demo**
+>
+> **[Open the live TicketBox demo](https://ticketbox-incubyte-assessment.vercel.app/)**
 
-**[Open the live TicketBox demo](https://ticketbox-incubyte-assessment.vercel.app/)**
+> TicketBox is an event booking app for the Incubyte TDD Kata. It runs locally with Django, PostgreSQL, React, TypeScript and Tailwind. See the [current design review](docs/frontend-visual-refresh.md), [test results](docs/TEST_REPORT.md), and [screenshots](#screenshots).
 
 ## What this is
 
