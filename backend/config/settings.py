@@ -14,6 +14,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
 def _env_bool(name: str, default: bool = False) -> bool:
     raw = os.environ.get(name)
     if raw is None:
@@ -49,9 +50,7 @@ SECRET_KEY = SECRET_KEY or DEV_SECRET_KEY
 if not DEBUG and not os.environ.get("DATABASE_URL"):
     # Never silently fall back to the known-credential local default in
     # production (see DATABASES below).
-    raise ImproperlyConfigured(
-        "DATABASE_URL must be set when DEBUG is False."
-    )
+    raise ImproperlyConfigured("DATABASE_URL must be set when DEBUG is False.")
 
 ALLOWED_HOSTS = [
     host.strip()

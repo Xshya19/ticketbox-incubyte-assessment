@@ -44,19 +44,23 @@ export default function MyBookingsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-[1200px] bg-paper px-6 py-8 font-sans text-ink">
-      <h1 className="font-display text-3xl font-extrabold tracking-tight">
-        My bookings
-      </h1>
-      <p className="mt-1 text-sm text-muted">
-        Your tickets, newest first.
-      </p>
+    <main className="tb-page">
+      <header className="flex flex-wrap items-baseline justify-between gap-3">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+          My bookings
+        </h1>
+        {data && data.count > 0 && (
+          <p className="text-sm font-medium text-muted tabular-nums" aria-live="polite">
+            {data.count} {data.count === 1 ? 'booking' : 'bookings'}
+          </p>
+        )}
+      </header>
 
       <div className="mt-6">
         {isLoading ? (
           <Skeleton variant="rows" count={4} label="Loading bookings" />
         ) : isError ? (
-          <div className="flex flex-col items-start gap-3 border border-line bg-card px-6 py-10">
+          <div className="tb-surface flex flex-col items-start gap-3 px-6 py-10">
             <p role="alert" className="font-display text-xl font-bold">
               Couldn&apos;t load your bookings.
             </p>
@@ -68,7 +72,7 @@ export default function MyBookingsPage() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="tb-primary mt-1"
             >
               Retry
             </button>
@@ -76,15 +80,12 @@ export default function MyBookingsPage() {
         ) : !data || data.results.length === 0 ? (
           <EmptyState
             title="You have no bookings yet."
-            message="You haven't booked any tickets yet. Browse events and grab a seat."
+            message="Your tickets and QR codes will appear here after you book."
             actionLabel="Browse events"
             onAction={() => navigate('/')}
           />
         ) : (
           <>
-            <p className="mb-4 text-sm text-muted" aria-live="polite">
-              {data.count} {data.count === 1 ? 'booking' : 'bookings'}
-            </p>
             <div className="flex flex-col gap-4">
               {data.results.map((booking) => (
                 <BookingCard

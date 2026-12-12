@@ -43,27 +43,25 @@ export default class RouteErrorBoundary extends Component<
     if (!this.state.hasError) return this.props.children
 
     return (
-      <main className="mx-auto max-w-[1200px] bg-paper px-6 py-16 font-sans text-ink">
-        <div role="alert">
+      <main className="tb-page">
+        <div role="alert" className="tb-surface p-5 sm:p-8">
           <h1 className="font-display text-3xl font-extrabold tracking-tight">
             Couldn’t load this page.
           </h1>
           <p className="mt-2 max-w-md text-sm text-muted">
-            The page code didn’t arrive. This usually means a stale tab
-            after an update or a dropped connection. Try again, or head
-            back to the lineup.
+            Check your connection and try again, or return to the event list.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <button
               type="button"
               onClick={this.retry}
-              className="inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="tb-primary"
             >
               Try again
             </button>
             <Link
               to="/"
-              className="inline-flex min-h-11 items-center border border-control-edge bg-card px-4 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="tb-secondary"
             >
               Browse events
             </Link>

@@ -20,9 +20,7 @@ def _run_check(env_overrides: dict[str, str | None]) -> subprocess.CompletedProc
     env = dict(os.environ)
     # Production settings also require DATABASE_URL; `manage.py check`
     # never connects, so a syntactically valid dummy URL is enough.
-    env.setdefault(
-        "DATABASE_URL", "postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox"
-    )
+    env.setdefault("DATABASE_URL", "postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox")
     for key, value in env_overrides.items():
         if value is None:
             env.pop(key, None)

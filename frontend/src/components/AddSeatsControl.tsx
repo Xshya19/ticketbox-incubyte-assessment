@@ -1,14 +1,13 @@
 import { useState, type FormEvent } from 'react'
+import { Plus } from 'lucide-react'
 import { useAddSeats } from '../hooks/useAddSeats'
 import type { EventItem } from '../api/events'
 
-const inputClass =
-  'min-h-11 w-20 border border-control-edge bg-card px-2 py-2 text-base text-ink placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-focus lg:text-sm'
+const inputClass = 'tb-field min-w-0 flex-1 px-2'
 
 /**
  * Inline add-seats control for one admin table row: a number input plus
- * an "Add seats" button. Validates an integer ≥ 1 client-side; on success
- * the row refreshes via the `['events']` invalidation in useAddSeats.
+ * an "Add seats" button. Validates a positive integer before submitting.
  */
 export default function AddSeatsControl({
   event,
@@ -39,7 +38,7 @@ export default function AddSeatsControl({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
+    <form onSubmit={submit} className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
       <label htmlFor={`add-seats-${event.id}-${idSuffix}`} className="sr-only">
         Seats to add for {event.name}
       </label>
@@ -50,7 +49,10 @@ export default function AddSeatsControl({
         step={1}
         inputMode="numeric"
         value={seats}
-        onChange={(e) => setSeats(e.target.value)}
+        onChange={(e) => {
+          setSeats(e.target.value)
+          if (error) setError(null)
+        }}
         placeholder="Seats"
         className={inputClass}
         aria-invalid={error ? true : undefined}
@@ -61,15 +63,16 @@ export default function AddSeatsControl({
       <button
         type="submit"
         disabled={addSeats.isPending}
-        className="inline-flex min-h-11 items-center border border-control-edge bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+        className="tb-secondary inline-flex shrink-0 gap-2 px-3 disabled:cursor-not-allowed disabled:opacity-50"
       >
+        <Plus aria-hidden="true" className="size-4 stroke-[1.8]" />
         Add seats
       </button>
       {error && (
         <p
           id={`add-seats-${event.id}-${idSuffix}-error`}
           role="alert"
-          className="w-full text-xs font-medium text-danger"
+          className="col-span-full text-xs font-medium text-danger"
         >
           {error}
         </p>

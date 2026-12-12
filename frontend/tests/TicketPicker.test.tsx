@@ -56,7 +56,7 @@ describe('TicketPicker', () => {
     await user.type(input, '99')
     // Not rewritten mid-keystroke; the warning carries the limit.
     expect(input).toHaveValue(99)
-    expect(screen.getByText(/only 42 seats left/i)).toBeInTheDocument()
+    expect(screen.getByText(/choose up to 42 tickets/i)).toBeInTheDocument()
     await user.tab()
     expect(input).toHaveValue(42)
   })

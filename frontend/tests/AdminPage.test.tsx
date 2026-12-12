@@ -53,6 +53,21 @@ function pagedResults(results: ReturnType<typeof makeEvent>[], count = 1) {
 }
 
 describe('AdminPage', () => {
+  it('offers access to ticket verification even when the event list is empty', () => {
+    mockedUseAuth.mockReturnValue(authValue('admin'))
+    mockedListEvents.mockResolvedValue(pagedResults([], 0))
+    renderWithProviders(
+      <AdminRoute>
+        <AdminPage />
+      </AdminRoute>,
+      { route: '/admin' },
+    )
+    expect(screen.getByRole('link', { name: 'Verify a ticket' })).toHaveAttribute(
+      'href',
+      '/admin/tickets/verify',
+    )
+  })
+
   it('uses API pagination and reports the total event count across pages', async () => {
     const user = userEvent.setup()
     mockedUseAuth.mockReturnValue(authValue('admin'))
@@ -248,12 +263,37 @@ describe('AdminPage', () => {
     await within(table).findByText('Rock Night Live')
     // Tickets sold = (100 − 42) + (50 − 10) = 98.
     expect(
-      screen.getByText('tickets sold on this page').closest('p'),
+      screen.getByText('seats taken on this page').closest('p'),
     ).toHaveTextContent('98')
     expect(
       screen.getByText('upcoming on this page').closest('p'),
     ).toHaveTextContent('2')
     expect(screen.getByText(/total events?/i).closest('p')).toHaveTextContent('2')
+  })
+
+  it('shows confirmed new inventory while the event list is still refetching', async () => {
+    const user = userEvent.setup()
+    const soldOut = makeEvent({
+      seats_available: 0,
+      total_seats: 20,
+      is_sold_out: true,
+    })
+    mockedUseAuth.mockReturnValue(authValue('admin'))
+    mockedListEvents
+      .mockResolvedValueOnce(pagedResults([soldOut]))
+      .mockImplementationOnce(() => new Promise(() => {}))
+    mockedAddSeats.mockResolvedValueOnce({
+      ...soldOut,
+      seats_available: 4,
+      total_seats: 24,
+      is_sold_out: false,
+    })
+    renderWithProviders(<AdminRoute><AdminPage /></AdminRoute>, { route: '/admin' })
+    const table = await screen.findByRole('table')
+    await within(table).findByText('0/20')
+    await user.type(within(table).getByLabelText(/seats to add/i), '4')
+    await user.click(within(table).getByRole('button', { name: 'Add seats' }))
+    expect(await within(table).findByText('4/24')).toBeVisible()
   })
 
   it('AddSeatsControl shows a validation error for 0 and does not call the API', async () => {

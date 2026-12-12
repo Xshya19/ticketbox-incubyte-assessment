@@ -6,7 +6,7 @@ against the real PostgreSQL test database.
 """
 
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -88,6 +88,30 @@ def _seed_search_events():
 
 def _search_codes(response):
     return [event["code"] for event in response.data["results"]]
+
+
+@pytest.mark.django_db
+def test_date_search_uses_the_visitors_calendar_including_dst(api_client):
+    client = _user_client(api_client)
+    # Clocks go forward in Chicago. This calendar day is 23 hours long.
+    _make_event("BEFORE", date_time=datetime(2030, 3, 10, 5, 59, tzinfo=UTC))
+    _make_event("OPEN", date_time=datetime(2030, 3, 10, 6, tzinfo=UTC))
+    _make_event("LATE", date_time=datetime(2030, 3, 11, 4, 59, tzinfo=UTC))
+    _make_event("NEXT", date_time=datetime(2030, 3, 11, 5, tzinfo=UTC))
+    dates = {"date_from": "2030-03-10", "date_to": "2030-03-10"}
+
+    response = client.get(SEARCH_URL, {**dates, "time_zone": "America/Chicago"})
+    assert response.status_code == 200
+    assert _search_codes(response) == ["OPEN", "LATE"]
+    assert _search_codes(client.get(SEARCH_URL, dates)) == ["BEFORE", "OPEN"]
+
+
+@pytest.mark.django_db
+def test_bad_search_timezone_is_a_field_error(api_client):
+    client = _user_client(api_client)
+    response = client.get(SEARCH_URL, {"date_from": "2030-03-10", "time_zone": "Mars/Olympus"})
+    assert response.status_code == 400
+    assert "time_zone" in _error(response)["details"]
 
 
 @pytest.mark.django_db

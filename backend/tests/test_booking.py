@@ -1,5 +1,6 @@
 """Tests for POST /api/events/{event_id}/book."""
 
+import json
 import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -366,3 +367,158 @@ def test_book_tickets_locked_fetch_missing_event_is_404(api_client):
 
     assert exc_info.value.code == "EVENT_NOT_FOUND"
     assert exc_info.value.status_code == 404
+
+
+@pytest.mark.django_db
+def test_booking_preserves_trimmed_unicode_attendee_name(api_client):
+    client, _user = _authed_client(api_client, "named-booking@example.com")
+    event = _make_event()
+    response = client.post(
+        f"/api/events/{event.id}/book",
+        {"tickets": 2, "attendee_name": "  Zoë 李-Santos  "},
+        format="json",
+    )
+
+    assert response.status_code == 201
+    assert response.data.get("attendee_name") == "Zoë 李-Santos"
+    booking = Booking.objects.get(pk=response.data["id"])
+    assert booking.attendee_name == "Zoë 李-Santos"
+    own_bookings = client.get("/api/bookings/me")
+    assert own_bookings.data["results"][0]["attendee_name"] == "Zoë 李-Santos"
+    cancelled = client.post(f"/api/bookings/{booking.pk}/cancel")
+    assert cancelled.data["attendee_name"] == "Zoë 李-Santos"
+
+
+@pytest.mark.django_db
+def test_tickets_only_booking_snapshots_the_account_name(api_client):
+    client, user = _authed_client(api_client, "legacy-booking@example.com")
+    event = _make_event()
+    response = client.post(f"/api/events/{event.id}/book", {"tickets": 1}, format="json")
+
+    assert response.status_code == 201
+    assert response.data.get("attendee_name") == "Test User"
+    user.full_name = "Renamed User"
+    user.save(update_fields=["full_name"])
+    own_bookings = client.get("/api/bookings/me")
+    assert own_bookings.data["results"][0]["attendee_name"] == "Test User"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "name",
+    [" ", None, 123, "a" * 151, "Zoë\n", "Jo\u0085Smith", "Jo\u2028Smith", "A\x00B", "A\ud800B"],
+)
+def test_invalid_attendee_name_does_not_book_or_consume_seats(api_client, name):
+    client, _user = _authed_client(api_client, "invalid-name@example.com")
+    event = _make_event(seats_available=5, total_seats=5)
+    response = client.post(
+        f"/api/events/{event.id}/book",
+        json.dumps({"tickets": 2, "attendee_name": name}),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    assert _error(response)["code"] == "INVALID_ATTENDEE_NAME"
+    assert "attendee_name" in _error(response)["details"]
+    event.refresh_from_db()
+    assert event.seats_available == 5
+    assert not Booking.objects.exists()
+
+
+@pytest.mark.django_db
+def test_booking_returns_existing_ticket_error_when_both_fields_are_invalid(api_client):
+    client, _user = _authed_client(api_client, "invalid-fields@example.com")
+    event = _make_event()
+    response = client.post(
+        f"/api/events/{event.id}/book",
+        {"tickets": "2", "attendee_name": ""},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert _error(response)["code"] == "INVALID_TICKET_COUNT"
+
+
+@pytest.mark.django_db
+def test_barcode_verification_requires_an_admin_even_for_booking_owner(api_client):
+    owner = _make_user("verify-owner@example.com")
+    event = _make_event()
+    booking = Booking.objects.create(user=owner, event=event, tickets=2, total_price="3000.00")
+    payload = {"code": f"TBX1:{booking.pk}"}
+
+    assert api_client.post("/api/bookings/verify", payload, format="json").status_code == 401
+    api_client.force_authenticate(user=owner)
+    assert api_client.post("/api/bookings/verify", payload, format="json").status_code == 403
+
+
+@pytest.mark.django_db
+def test_admin_can_verify_group_booking_repeatedly_without_updating_it(api_client):
+    client, _admin = _authed_client(api_client, "verify-admin@example.com", role="admin")
+    owner = _make_user("verify-attendee@example.com")
+    event = _make_event()
+    booking = Booking.objects.create(user=owner, event=event, tickets=3, total_price="4500.00")
+    payload = {"code": f"TBX1:{str(booking.pk).upper()}"}
+
+    first = client.post("/api/bookings/verify", payload, format="json")
+    second = client.post("/api/bookings/verify", payload, format="json")
+
+    assert first.status_code == second.status_code == 200
+    assert first.data == second.data
+    assert first.data["id"] == str(booking.pk)
+    assert first.data["attendee_name"] == ""
+    assert first.data["event"]["id"] == str(event.pk)
+    assert first.data["tickets"] == 3
+    assert first.data["status"] == "confirmed"
+    booking.refresh_from_db()
+    event.refresh_from_db()
+    assert booking.status == "confirmed"
+    assert booking.cancelled_at is None
+    assert event.seats_available == 200
+    assert Booking.objects.count() == 1
+    assert client.get("/api/bookings/verify").status_code == 405
+
+
+@pytest.mark.django_db
+def test_admin_verification_reports_cancelled_booking_with_attendee_name(api_client):
+    client, _owner = _authed_client(api_client, "cancel-verify-owner@example.com")
+    event = _make_event()
+    booked = client.post(
+        f"/api/events/{event.id}/book",
+        {"tickets": 2, "attendee_name": "Riley Chen"},
+        format="json",
+    )
+    assert booked.status_code == 201
+    booking_id = booked.data["id"]
+    assert client.post(f"/api/bookings/{booking_id}/cancel").status_code == 200
+    client, _admin = _authed_client(client, "cancel-verify-admin@example.com", role="admin")
+
+    response = client.post("/api/bookings/verify", {"code": f"TBX1:{booking_id}"}, format="json")
+
+    assert response.status_code == 200
+    assert response.data["attendee_name"] == "Riley Chen"
+    assert response.data["status"] == "cancelled"
+    assert response.data["cancelled_at"] is not None
+
+
+@pytest.mark.django_db
+def test_admin_verification_rejects_malformed_codes_and_distinguishes_unknown_uuid(api_client):
+    client, _admin = _authed_client(api_client, "verify-format@example.com", role="admin")
+    for payload in (
+        {},
+        [],
+        {"code": 1},
+        {"code": "tbx1:01234567-89ab-cdef-0123-456789abcdef"},
+        {"code": "TBX1:0123456789abcdef0123456789abcdef"},
+        {"code": "TBX1:01234567-89ab-cdef-0123-456789abcdef\n"},
+    ):
+        response = client.post("/api/bookings/verify", payload, format="json")
+        assert response.status_code == 400
+        assert _error(response)["code"] == "INVALID_BOOKING_CODE"
+
+    response = client.post(
+        "/api/bookings/verify",
+        {"code": "TBX1:01234567-89ab-cdef-0123-456789abcdef"},
+        format="json",
+    )
+    assert response.status_code == 404
+    assert _error(response)["code"] == "BOOKING_NOT_FOUND"

@@ -251,9 +251,8 @@ test('D5. search with no results → empty state → Clear filters restores the 
     ).toBeVisible()
     await expect(page.getByTestId('event-grid')).toHaveCount(0)
 
-    // The EmptyState action is the second "Clear filters" on the page
-    // (the search form's own button is the first).
-    await page.getByRole('button', { name: 'Clear filters' }).nth(1).click()
+    await page.getByRole('region', { name: 'Event results' })
+      .getByRole('button', { name: 'Clear filters', exact: true }).click()
     await expect(page.getByTestId('event-grid')).toBeVisible()
     await expect(
       page.getByRole('article', { name: event.name }),
@@ -290,7 +289,7 @@ test('D6. booking with invalid counts via the UI clamps instead of submitting ba
     // Above the seats left warns while typing, then clamps on blur.
     await countInput.fill('999')
     await expect(
-      page.getByRole('complementary', { name: 'Booking panel' }).getByText('Only 5 seats left'),
+      page.getByRole('complementary', { name: 'Booking panel' }).getByText('Choose up to 5 tickets.'),
     ).toBeVisible()
     await countInput.blur()
     await expect(countInput).toHaveValue('5')
@@ -396,6 +395,7 @@ test('D8. admin create → edit → delete blocked with bookings → delete allo
     await page.getByLabel('Ticket price (₹)').fill('499')
     await page.getByLabel('Seats available').fill('10')
     await page.getByRole('button', { name: 'Create event' }).click()
+    await expect(page).toHaveURL(/\/admin$/)
     await gotoAdminRow(page, code)
     const token = await storedAccessToken(page)
     const lookup = await request.get(

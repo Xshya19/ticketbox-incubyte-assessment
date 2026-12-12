@@ -105,7 +105,8 @@ class RefreshView(APIView):
             # was just blacklisted by rotation, so verifying it again
             # would raise TokenError outside the contract errors above.
             presented = serializer.validated_data.get("refresh") or request.data["refresh"]
-            refresh = RefreshToken(str(presented))
+            # SimpleJWT 5.5.1 accepts an encoded string despite its Token annotation.
+            refresh = RefreshToken(str(presented))  # type: ignore[arg-type]
             user = get_user_model().objects.get(
                 pk=refresh[jwt_api_settings.USER_ID_CLAIM], is_active=True
             )

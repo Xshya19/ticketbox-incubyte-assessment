@@ -122,25 +122,29 @@ describe('DashboardPage', () => {
     )
   })
 
-  it('opens with a theatre hero that scrolls to event search', async () => {
-    mockedListEvents.mockResolvedValue(pagedResults([], 0))
+  it('lets people move between available spotlight events without losing focus', async () => {
+    const user = userEvent.setup()
+    mockedListEvents.mockResolvedValue(pagedResults([
+      makeEvent({ id: 'a', name: 'Summer Sessions' }),
+      makeEvent({ id: 'b', name: 'Unavailable show', is_sold_out: true }),
+      makeEvent({ id: 'c', name: 'Cup final', category: 'sports' }),
+    ]))
     renderWithProviders(<DashboardPage />)
-
-    expect(
-      await screen.findByRole('heading', { name: /find your next great night/i }),
-    ).toBeInTheDocument()
-    const browse = screen.getByRole('link', { name: /find events/i })
-    expect(browse).toHaveAttribute('href', '#event-search')
-    expect(screen.getByRole('region', { name: /event discovery/i })).toBeInTheDocument()
+    const next = await screen.findByRole('button', { name: 'Next highlight' })
+    expect(screen.getByRole('link', { name: /view event.*summer sessions/i })).toHaveAttribute('href', '/events/a')
+    await user.click(next)
+    expect(next).toHaveFocus()
+    expect(screen.getByRole('link', { name: /view event.*cup final/i })).toHaveAttribute('href', '/events/c')
+    await user.click(next)
+    expect(screen.getByRole('link', { name: /view event.*summer sessions/i })).toBeVisible()
   })
 
-  it('renders the hero plate as a decorative background (no <img> to break or fetch on mobile)', () => {
-    mockedListEvents.mockReturnValue(new Promise(() => {}))
-    renderWithProviders(<DashboardPage />)
-
-    const region = screen.getByRole('region', { name: /event discovery/i })
-    expect(region.querySelector('img')).toBeNull()
-    expect(region.querySelector('.hero-plate')).toHaveAttribute('aria-hidden', 'true')
+  it('keeps search results focused on the submitted filters', async () => {
+    mockedSearchEvents.mockResolvedValue(pagedResults([makeEvent(), makeEvent({ id: 'other' })]))
+    renderWithProviders(<DashboardPage />, { route: '/?category=concert' })
+    await screen.findByRole('heading', { name: 'Events that match' })
+    expect(screen.queryByRole('region', { name: 'Event highlights' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /remove category concert/i })).toBeVisible()
   })
 
   it('shows skeletons while loading', () => {
@@ -210,12 +214,12 @@ describe('DashboardPage', () => {
     expect(screen.getByText('January Jazz')).toBeInTheDocument()
   })
 
-  it('shows six pulsing skeleton rows shaped like listings while loading', () => {
+  it('shows four pulsing ticket placeholders while loading', () => {
     mockedListEvents.mockReturnValue(new Promise(() => {}))
     renderWithProviders(<DashboardPage />)
     const skeleton = screen.getByRole('status', { name: /loading events/i })
     expect(skeleton).toHaveAttribute('aria-live', 'polite')
-    expect(skeleton.querySelectorAll('[aria-hidden="true"]')).toHaveLength(6)
+    expect(skeleton.querySelectorAll('[aria-hidden="true"]')).toHaveLength(4)
     expect(skeleton.firstElementChild).toHaveClass('motion-safe:animate-pulse')
   })
 })

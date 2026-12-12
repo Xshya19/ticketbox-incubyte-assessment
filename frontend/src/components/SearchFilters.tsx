@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react'
 import type { EventFilters } from '../api/events'
+import { validPrice } from '../hooks/useSearch'
 
 interface SearchFiltersProps {
   initialFilters?: EventFilters
@@ -10,11 +11,7 @@ interface SearchFiltersProps {
 
 const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'other']
 
-/** Index-bar fields: underline-only on paper; keyboard focus gets a
- * full outline (web-design-guidelines: focus must be clearly visible),
- * mouse focus only darkens the underline. */
-const inputClass =
-  'min-h-11 w-full border-b-2 border-control-edge bg-transparent px-0 py-2 text-base text-ink placeholder:text-muted focus:border-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus lg:text-sm'
+const inputClass = 'tb-field'
 
 /**
  * Search + filter bar. All fields are controlled and filters apply on
@@ -38,6 +35,8 @@ export default function SearchFilters({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [focusFieldId, setFocusFieldId] = useState<string | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const filterCount = [category, venue.trim(), dateFrom, dateTo, minPrice, maxPrice]
+    .filter(Boolean).length
 
   useEffect(() => {
     if (!focusFieldId) return
@@ -88,6 +87,16 @@ export default function SearchFilters({
       )
       return
     }
+    for (const [key, price, inputId] of [
+      ['minPrice', minPrice, 'search-min-price'],
+      ['maxPrice', maxPrice, 'search-max-price'],
+    ]) {
+      if (price && !validPrice(price)) {
+        const message = 'Use up to 8 digits and 2 decimal places for the price.'
+        failValidation(message, { [key]: message }, inputId)
+        return
+      }
+    }
     setError('')
     setFieldErrors({})
     const filters: EventFilters = {}
@@ -98,6 +107,7 @@ export default function SearchFilters({
     if (dateTo) filters.date_to = dateTo
     if (minPrice) filters.min_price = minPrice
     if (maxPrice) filters.max_price = maxPrice
+    setFiltersOpen(false)
     onSearch(filters)
   }
 
@@ -135,19 +145,14 @@ export default function SearchFilters({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="border-y-2 border-ink px-0 py-5"
+      role="search"
+      aria-label="Find events"
+      className="tb-search"
     >
-      <div className="mb-3 sm:mb-4">
-        <h2 className="font-display text-lg font-bold tracking-tight sm:text-xl">
-          Find an event
-        </h2>
-        <p className="mt-1 hidden text-sm text-muted sm:block">
-          Narrow the lineup by name, venue, date, or ticket price.
-        </p>
-      </div>
-      <div className="flex items-end gap-2 sm:gap-3">
+      <h2 className="sr-only">Find an event</h2>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:gap-3">
         <div className="min-w-0 flex-1">
-          <label htmlFor="search-q" className="mb-1 block text-sm font-medium">
+          <label htmlFor="search-q" className="sr-only">
             Search events
           </label>
           <input
@@ -156,44 +161,48 @@ export default function SearchFilters({
             autoComplete="off"
             spellCheck={false}
             type="search"
+            maxLength={200}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Event name"
+            placeholder="Event or venue"
             className={inputClass}
           />
         </div>
         <button
           type="submit"
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.96] sm:px-5"
+          className="tb-primary min-w-11 px-3 sm:px-5"
         >
           <Search size={16} strokeWidth={2} aria-hidden="true" focusable="false" />
-          Search
+          <span className="max-sm:sr-only">Search</span>
+        </button>
+        <button
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="advanced-search-filters"
+          onClick={() => setFiltersOpen((open) => !open)}
+          className="tb-secondary min-w-11 px-3 aria-expanded:bg-panel sm:px-4"
+        >
+          <span className="inline-flex items-center gap-2">
+            <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" focusable="false" />
+            <span className="max-[370px]:sr-only">Filters</span>
+            {filterCount > 0 && (
+              <span aria-hidden="true" className="rounded-full bg-panel px-1.5 py-0.5 text-xs tabular-nums">
+                {filterCount}
+              </span>
+            )}
+          </span>
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            focusable="false"
+            className={`hidden text-muted motion-safe:transition-transform motion-safe:duration-150 sm:block ${filtersOpen ? 'rotate-180' : ''}`}
+          />
         </button>
       </div>
-      <button
-        type="button"
-        aria-expanded={filtersOpen}
-        aria-controls="advanced-search-filters"
-        onClick={() => setFiltersOpen((open) => !open)}
-        className="mt-2 flex min-h-11 w-full items-center justify-between border border-control-edge bg-transparent px-3 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:hidden"
-      >
-        <span className="inline-flex items-center gap-2">
-          <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" focusable="false" />
-          Filters
-        </span>
-        <ChevronDown
-          size={18}
-          strokeWidth={2}
-          aria-hidden="true"
-          focusable="false"
-          className={`text-muted motion-safe:transition-transform motion-safe:duration-150 ${
-            filtersOpen ? 'rotate-180' : ''
-          }`}
-        />
-      </button>
       <div
         id="advanced-search-filters"
-        className={`${filtersOpen ? 'grid' : 'hidden'} mt-3 grid-cols-1 gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-3`}
+        hidden={!filtersOpen}
+        className={`${filtersOpen ? 'grid' : 'hidden'} mt-4 grid-cols-2 gap-3 border-t border-line pt-4 lg:grid-cols-4`}
       >
         <div>
           <label
@@ -227,6 +236,7 @@ export default function SearchFilters({
           <input
             id="search-venue"
             name="venue"
+            maxLength={200}
             autoComplete="off"
             spellCheck={false}
             type="text"
@@ -269,7 +279,7 @@ export default function SearchFilters({
           />
           {fieldErrorText('dateTo', 'search-to')}
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2 grid grid-cols-2 gap-3">
           <div>
             <label
               htmlFor="search-min-price"
@@ -280,6 +290,7 @@ export default function SearchFilters({
             <input
               id="search-min-price"
               name="min_price"
+              step="0.01"
               type="number"
               inputMode="decimal"
               min={0}
@@ -301,6 +312,7 @@ export default function SearchFilters({
             <input
               id="search-max-price"
               name="max_price"
+              step="0.01"
               type="number"
               inputMode="decimal"
               min={0}
@@ -313,21 +325,18 @@ export default function SearchFilters({
             {fieldErrorText('maxPrice', 'search-max-price')}
           </div>
         </div>
+        <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 self-end">
+          <button type="button" onClick={handleClear} className="tb-secondary px-3">
+            Clear filters
+          </button>
+          <button type="submit" className="tb-primary px-3">Apply filters</button>
+        </div>
       </div>
       {error && (
         <p role="alert" className="mt-3 text-sm font-medium text-danger">
           {error}
         </p>
       )}
-      <div className={`${filtersOpen ? 'flex' : 'hidden'} mt-3 gap-3 sm:flex`}>
-        <button
-          type="button"
-          onClick={handleClear}
-          className="min-h-11 border border-control-edge bg-transparent px-5 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          Clear filters
-        </button>
-      </div>
     </form>
   )
 }

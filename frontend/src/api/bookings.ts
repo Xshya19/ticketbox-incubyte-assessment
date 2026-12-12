@@ -17,3 +17,8 @@ export async function cancelBooking(id: string): Promise<Booking> {
   const { data } = await apiClient.post<Booking>(`/bookings/${id}/cancel`)
   return data
 }
+
+export async function verifyBooking(code: string): Promise<Booking> {
+  const { data } = await apiClient.post<Booking>('/bookings/verify', { code })
+  return data
+}

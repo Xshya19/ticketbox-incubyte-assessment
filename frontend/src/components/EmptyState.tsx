@@ -1,3 +1,5 @@
+import { Ticket } from 'lucide-react'
+
 interface EmptyStateProps {
   title: string
   message: string
@@ -12,14 +14,17 @@ export default function EmptyState({
   onAction,
 }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-start gap-2 border border-line bg-card px-6 py-10">
+    <div className="tb-surface flex flex-col items-start gap-2 px-5 py-8 sm:px-8">
+      <span className="mb-1 grid size-11 place-items-center rounded-xl bg-panel text-stage" aria-hidden="true">
+        <Ticket size={21} focusable="false" />
+      </span>
       <h2 className="font-display text-xl font-bold text-ink">{title}</h2>
-      <p className="text-sm text-muted">{message}</p>
+      <p className="max-w-prose text-sm leading-relaxed text-muted">{message}</p>
       {actionLabel && onAction && (
         <button
           type="button"
           onClick={onAction}
-          className="mt-2 inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="tb-primary mt-2"
         >
           {actionLabel}
         </button>

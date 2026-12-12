@@ -12,6 +12,8 @@ Concurrency (§4.4, three layers in ``book_tickets``):
    seat count.
 """
 
+import re
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models, transaction
 from django.utils import timezone
@@ -21,8 +23,10 @@ from core.exceptions import DomainError
 from events.models import Event
 from events.services import get_event_or_404
 
+BOOKING_CODE = re.compile(r"TBX1:([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})")
 
-def book_tickets(*, user, event_id, tickets):
+
+def book_tickets(*, user, event_id, tickets, attendee_name=None):
     """Book ``tickets`` seats on an event for ``user`` (BR-2, BR-4, BR-6).
 
     Returns the created ``Booking`` with ``total_price`` snapshotted
@@ -64,10 +68,25 @@ def book_tickets(*, user, event_id, tickets):
         return Booking.objects.create(
             user=user,
             event=event,
+            attendee_name=user.full_name if attendee_name is None else attendee_name,
             tickets=tickets,
             total_price=event.ticket_price * tickets,
             status=Booking.Status.CONFIRMED,
         )
+
+
+def verify_booking(code):
+    """Look up the booking identified by its group barcode."""
+    match = BOOKING_CODE.fullmatch(code) if isinstance(code, str) else None
+    if match is None:
+        raise DomainError(
+            "INVALID_BOOKING_CODE",
+            "Enter a ticket code from a TicketBox pass.",
+        )
+    try:
+        return Booking.objects.select_related("event").get(pk=match[1])
+    except Booking.DoesNotExist:
+        raise DomainError("BOOKING_NOT_FOUND", "Booking not found.", status=404) from None
 
 
 def cancel_booking(*, user, booking_id):
@@ -113,9 +132,9 @@ def cancel_booking(*, user, booking_id):
         # update time, so an event that started between the unlocked read
         # above and this write cannot be refunded into. 0 rows → roll the
         # whole cancel back via the DomainError.
-        refunded = Event.objects.filter(
-            pk=booking.event_id, date_time__gt=timezone.now()
-        ).update(seats_available=models.F("seats_available") + booking.tickets)
+        refunded = Event.objects.filter(pk=booking.event_id, date_time__gt=timezone.now()).update(
+            seats_available=models.F("seats_available") + booking.tickets
+        )
         if refunded == 0:
             raise DomainError("EVENT_STARTED", "This event has already started.")
         return booking

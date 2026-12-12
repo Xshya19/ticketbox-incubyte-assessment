@@ -4,6 +4,7 @@ interface ConfirmModalProps {
   open: boolean
   title: string
   children: ReactNode
+  description?: string
   confirmLabel?: string
   cancelLabel?: string
   /** Disables the confirm button while an action is in flight. */
@@ -41,6 +42,7 @@ export default function ConfirmModal({
   open,
   title,
   children,
+  description,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   confirmDisabled = false,
@@ -130,6 +132,8 @@ export default function ConfirmModal({
   useEffect(() => {
     if (!open || !isMounted) return
     const activeElement = document.activeElement
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     openerRef.current =
       activeElement instanceof HTMLElement && activeElement !== document.body
         ? activeElement
@@ -161,6 +165,7 @@ export default function ConfirmModal({
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
       if (openerRef.current?.isConnected) {
         openerRef.current.focus()
       } else {
@@ -176,7 +181,7 @@ export default function ConfirmModal({
 
   return (
     <div
-      className={`fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/50 px-4 py-4 ${
+      className={`fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/60 px-4 py-4 ${
         open ? '' : 'pointer-events-none'
       }`}
       aria-hidden={!open}
@@ -190,23 +195,28 @@ export default function ConfirmModal({
         aria-modal={open ? 'true' : undefined}
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className={`t-modal max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain border border-line bg-card p-6 text-ink shadow-lg ${
+        className={`tb-surface t-modal max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl p-4 text-ink shadow-ticket-modal min-[380px]:p-5 sm:p-7 ${
           open ? (isVisible ? 'is-open' : '') : 'is-closing'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id={titleId} className="font-display text-xl font-bold [overflow-wrap:anywhere]">
+        <h2 id={titleId} className="font-display text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">
           {title}
         </h2>
-        <div id={descriptionId} className="mt-3 text-sm text-muted">
+        {description && (
+          <p id={descriptionId} className="mt-3 text-sm leading-relaxed text-muted">
+            {description}
+          </p>
+        )}
+        <div id={description ? undefined : descriptionId} className="mt-3 text-sm leading-relaxed text-muted">
           {children}
         </div>
-        <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <div className="mt-5 flex flex-wrap justify-end gap-2 sm:gap-3">
           <button
             ref={cancelRef}
             type="button"
             onClick={onCancel}
-            className="inline-flex min-h-11 items-center border border-control-edge bg-transparent px-4 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="tb-secondary"
           >
             {cancelLabel}
           </button>
@@ -216,7 +226,7 @@ export default function ConfirmModal({
             onClick={onConfirm}
             disabled={confirmDisabled}
             aria-disabled={confirmDisabled}
-            className="inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+            className={`${destructive ? 'tb-danger' : 'tb-primary'} disabled:cursor-not-allowed disabled:opacity-50`}
           >
             {confirmLabel}
           </button>

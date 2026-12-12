@@ -4,7 +4,7 @@
 
 ## What this is
 
-Attendees can register, browse and filter upcoming events, book tickets and cancel before the event starts. Organizers can create, edit and delete events and replenish seats. PostgreSQL enforces inventory rules under concurrent requests. The [assessment audit](docs/assessment-audit.md) maps the brief to the code and records the outstanding conversation evidence.
+Attendees can register, browse and filter events, book tickets and cancel before the event starts. Each booking includes a group QR pass that staff can verify. Organizers can create, edit and delete events and replenish seats. PostgreSQL enforces inventory rules under concurrent requests. The [frontend audit](docs/frontend-visual-refresh.md) records the design decisions and the [assessment audit](docs/assessment-audit.md) maps the brief to the code.
 
 ## Features
 
@@ -14,18 +14,19 @@ Attendees can register, browse and filter upcoming events, book tickets and canc
 - **Booking** — book N tickets in one atomic transaction: row lock + conditional decrement + database CHECK constraint, so seats can never go negative and 10 parallel requests for the last 5 seats yield exactly 5 successes. Sold-out and already-started events cannot be booked; ticket counts must be positive integers.
 - **Cancellation** — owners cancel their own bookings before the event starts; seats are refunded immediately. Double-cancel and non-owner cancel are rejected.
 - **Admin events and seats** — browse upcoming events across pages, create and edit them, and add seats to events that have not started. Adding seats reopens a sold-out event.
-- **My bookings** — newest first, with Confirmed/Cancelled badges and a cancel flow with a confirmation modal.
-- **Booking interface** — Playbill listings grouped by month, a tear-off booking coupon, live totals computed in paise, URL-based search, responsive management cards, keyboard controls, and confirmation feedback that honors reduced motion.
+- **My bookings** — newest first, with an expandable QR pass on confirmed bookings and a cancellation confirmation.
+- **Ticket verification** — choose a lead attendee during review. An admin can verify the pass using the reference from its QR barcode or the copyable code.
+- **Booking interface** — An event spotlight with manual controls, month-by-month listings, a local time calendar, live totals in paise, shareable searches, a printable group pass, and motion that honors the user’s preference.
 - **API errors** — JSON responses for the documented API routes include a stable error code, human-readable message, and field details when applicable.
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Backend | Python, Django 5.2.20, Django REST Framework 3.16.1, SimpleJWT 5.5.1 |
+| Backend | Python, Django 5.2.20, Django REST Framework 3.18.2, SimpleJWT 5.5.1 |
 | Database | PostgreSQL (Docker Compose and CI use 16, local release checks ran on 18.7) |
 | Frontend | React 19.3.1, TypeScript 5.8.3, Vite 6.4.6, Tailwind CSS 4.3.5, TanStack Query 5, React Router 7, Axios |
-| Testing | pytest 8.4.2, Vitest 5.1.2, Testing Library, Playwright 1.65.2 |
+| Testing | pytest 9.1.1, Vitest 5.1.2, Testing Library, Playwright 1.65.2 |
 | Quality | Ruff, mypy (with django-stubs), ESLint, TypeScript strict build |
 | Deployment | Render (backend + PostgreSQL, `render.yaml`) + Vercel (frontend, `frontend/vercel.json`) — prepared, not yet deployed |
 
@@ -79,7 +80,9 @@ ticketbox/
 
 ### Quick start on Linux
 
-Run `./start.sh` from the repository root. It creates a local `.env` and Python virtual environment, installs runtime dependencies, migrates the database, and loads missing demo fixtures. It uses an available PostgreSQL server, Docker Compose, or a private cluster initialized from installed PostgreSQL binaries. It then starts Django and Vite and opens the frontend. Press Ctrl+C in its terminal to stop the processes it started. Install `backend/requirements-dev.txt` separately to run pytest and the Python quality checks.
+Run `./start.sh` from the repository root. It creates a local `.env` and Python virtual environment, syncs runtime dependencies when the manifests change, migrates the database, and loads missing demo fixtures. It uses an available PostgreSQL server, Docker Compose, or a private cluster initialized from installed PostgreSQL binaries. It then starts Django and Vite and opens the frontend. Press Ctrl+C in its terminal to stop the processes it started. Install `backend/requirements-dev.txt` separately to run pytest and the Python quality checks.
+
+On this Kali workstation, use the TicketBox desktop icon. It points to the installed checkout. It checks both local services, starts any missing service, and opens the app at `http://127.0.0.1:5173`. For a checkout in a different directory, run `./start.sh` there.
 
 ### Backend setup
 
@@ -129,30 +132,32 @@ Open `http://localhost:5173`, register an account, and book tickets. Or log in a
 | `DEBUG` | No (defaults `True`) | `True` | Set `False` in production (Render does this in `render.yaml`). |
 | `ALLOWED_HOSTS` | No (defaults `localhost,127.0.0.1`) | `localhost,127.0.0.1` | Comma-separated. Set to the Render hostname in production. |
 | `DATABASE_URL` | No (defaults to local Postgres) | `postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox` | Same URL shape locally, in CI and in production (Render supplies it from its database). |
-| `TICKETBOX_TEST_DB` | No | `ticketbox_test` | Use the default for the full suite. A distinct throwaway name can isolate a targeted run such as the optional performance suite. |
+| `TICKETBOX_TEST_DB` | No | `ticketbox_test` | A distinct throwaway name isolates a test run. |
 | `VITE_API_URL` | No (defaults `http://localhost:8000/api`) | `http://localhost:8000/api` | Frontend only. Production value is the Render service URL + `/api`. |
 | `CORS_ALLOWED_ORIGINS` | No (defaults `http://localhost:5173,http://127.0.0.1:5173`) | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated. Add the Vercel origin in production (see `docs/deploy.md` step 4). |
 | `SEED_DEMO` | No (defaults `false`) | `false` | Set `true` only for the one-off `seed_demo` command. Never `true` on a production service. |
 
 ## API reference
 
-The local base URL is `http://localhost:8000/api`. Request `Accept: application/json` for JSON. Send a JWT as `Authorization: Bearer <token>` except on Public routes. The app implements the PDF's 11 routes plus event detail and token refresh.
+The local base URL is `http://localhost:8000/api`. Request `Accept: application/json` for JSON. Send a JWT as `Authorization: Bearer <token>` except on Public routes.
 
 | # | Method & path | Auth | Description |
 |---|---|---|---|
 | 1 | `POST /api/auth/register` | Public | Register; body `{email, full_name, password, password2}` → 201 with `{access, refresh, user}`. |
 | 2 | `POST /api/auth/login` | Public | Body `{email, password}` → 200 with `{access, refresh, user}`. Wrong credentials → 400 `INVALID_CREDENTIALS` (401 is not used here — see plan §5.1). |
-| 3 | `POST /api/auth/refresh` | Public | Body `{refresh}` → 200 with a new `{access}`. Expired/invalid → 401. |
+| 3 | `POST /api/auth/refresh` | Public | Body `{refresh}` → 200 with a new `{access, refresh}` pair. Expired/invalid → 401. |
 | 4 | `POST /api/events` | JWT + admin | Create an event. Body: `{code, name, venue, category, date_time, ticket_price, seats_available}`. Non-admin → 403 `FORBIDDEN`. |
 | 5 | `GET /api/events` | JWT | List **upcoming** events only, `date_time` ascending, paginated (`?page=N&page_size=M`, default 10, max 50). Sold-out events are included with `seats_available: 0`. |
-| 6 | `GET /api/events/search` | JWT | Search/filter: `q` (name or venue), `category`, `venue`, `date_from`, `date_to`, `min_price`, `max_price`. No date parameters → upcoming only; a range covering the past includes past events. Paginated. |
+| 6 | `GET /api/events/search` | JWT | Search/filter: `q` (name or venue), `category`, `venue`, `date_from`, `date_to`, `min_price`, `max_price`. No date parameters → upcoming only; a range covering the past includes past events. The optional IANA `time_zone` selects the local calendar. UTC is the default. Paginated. |
 | 7 | `GET /api/events/:id` | JWT | Event detail. Unknown or malformed event ID → 404 `EVENT_NOT_FOUND`. |
-| 8 | `PUT /api/events/:id` | JWT + admin | Full update. `total_seats` moves by the same delta as `seats_available` (sold seats are preserved). No PATCH endpoint (405). |
+| 8 | `PUT /api/events/:id` | JWT + admin | Full update. `total_seats` moves by the same delta as `seats_available`. Include `expected_seats_available` to preserve inventory during a metadata edit or get 409 `INVENTORY_CHANGED` when an intentional seat edit is based on an outdated count. |
 | 9 | `DELETE /api/events/:id` | JWT + admin | Delete. Refused with 400 if confirmed bookings exist. |
-| 10 | `POST /api/events/:id/book` | JWT | Book tickets. Body `{tickets}` (positive integer). → 201 with the booking; seats decrease atomically. |
+| 10 | `POST /api/events/:id/book` | JWT | Book tickets with `{tickets, attendee_name?}`. The count is a positive integer and the optional lead name has a 150-character limit. Returns 201 with the booking and atomically decrements seats. |
 | 11 | `POST /api/events/:id/add-seats` | JWT + admin | Body `{seats}` (integer ≥ 1). Increases `seats_available` and `total_seats` by that amount. |
 | 12 | `GET /api/bookings/me` | JWT | Logged-in user's bookings, newest first, paginated. |
 | 13 | `POST /api/bookings/:id/cancel` | JWT (owner only) | Cancel own booking before the event starts; seats are refunded. Non-owner → 403; already cancelled / already started → 400. |
+| 14 | `POST /api/bookings/verify` | JWT + admin | Body `{"code": "TBX1:<booking UUID>"}`. Returns the booking and its current status. Malformed code → 400. Unknown booking → 404. |
+| 15 | `POST /api/auth/logout` | Refresh token | Revokes the submitted refresh token. |
 
 Pagination envelope: `{ "count", "next", "previous", "results": [...] }`. An out-of-range page returns 200 with empty `results` and the true `count`.
 
@@ -180,8 +185,8 @@ curl -s -X POST http://localhost:8000/api/auth/register \
 # Book 2 tickets (replace <token> and <event-id>)
 curl -s -X POST http://localhost:8000/api/events/<event-id>/book \
   -H "Authorization: Bearer <token>" -H 'Content-Type: application/json' \
-  -d '{"tickets": 2}'
-# → 201 {"id":"...","event":{...},"tickets":2,"total_price":"998.00","status":"confirmed","booked_at":"...","cancelled_at":null,"can_cancel":true}
+  -d '{"tickets": 2, "attendee_name": "Aayush Tiwari"}'
+# → 201 {"id":"...","event":{...},"tickets":2,"attendee_name":"Aayush Tiwari","total_price":"998.00","status":"confirmed","booked_at":"...","cancelled_at":null,"can_cancel":true}
 
 # Too many tickets → the error envelope, seats unchanged
 curl -s -X POST http://localhost:8000/api/events/<event-id>/book \
@@ -235,7 +240,7 @@ For browser tests, set `DATABASE_URL` for a **disposable local PostgreSQL databa
 npm --prefix frontend run e2e
 ```
 
-The [release test report](docs/TEST_REPORT.md) records the exact commit, suite counts, coverage, browser environment and observed limits.
+The [test report](docs/TEST_REPORT.md) records local suite counts, coverage, browser checks and their limits.
 
 ## Screenshots
 
@@ -244,14 +249,19 @@ Captured from the running app with seeded events and synthetic accounts in a dis
 | Shot | Shows |
 |---|---|
 | <a href="docs/screenshots/01-dashboard.png"><img src="docs/screenshots/01-dashboard.png" alt="01 · Dashboard" width="420"></a> | Event discovery and the upcoming lineup |
-| <a href="docs/screenshots/02-event-detail.png"><img src="docs/screenshots/02-event-detail.png" alt="02 · Event detail" width="420"></a> | Confirmation for two tickets with a ₹998 total |
-| <a href="docs/screenshots/03-search-results.png"><img src="docs/screenshots/03-search-results.png" alt="03 · Search results" width="420"></a> | Three concerts with the category filter applied |
-| <a href="docs/screenshots/04-my-bookings.png"><img src="docs/screenshots/04-my-bookings.png" alt="04 · My bookings" width="420"></a> | Confirmed and cancelled bookings |
+| <a href="docs/screenshots/02-event-detail.png"><img src="docs/screenshots/02-event-detail.png" alt="02 · Event details" width="420"></a> | Event artwork, schedule and ticket picker |
+| <a href="docs/screenshots/03-search-results.png"><img src="docs/screenshots/03-search-results.png" alt="03 · Applied filters" width="420"></a> | Individual filter removal and matching concerts |
+| <a href="docs/screenshots/04-my-bookings.png"><img src="docs/screenshots/04-my-bookings.png" alt="04 · My bookings with an expanded pass" width="420"></a> | Booking history with one expanded QR pass |
 | <a href="docs/screenshots/05-admin.png"><img src="docs/screenshots/05-admin.png" alt="05 · Admin" width="420"></a> | Paginated events table and seat management |
-| <a href="docs/screenshots/06-add-event-form.png"><img src="docs/screenshots/06-add-event-form.png" alt="06 · Add event" width="420"></a> | Required field messages in the form |
+| <a href="docs/screenshots/06-add-event-form.png"><img src="docs/screenshots/06-add-event-form.png" alt="06 · Add event" width="420"></a> | Grouped event details, schedule and inventory fields |
 | <a href="docs/screenshots/07-login.png"><img src="docs/screenshots/07-login.png" alt="07 · Login" width="420"></a> | Sign-in form |
 | <a href="docs/screenshots/08-dashboard-mobile.png"><img src="docs/screenshots/08-dashboard-mobile.png" alt="08 · Mobile dashboard" width="420"></a> | Playbill listings at 390px |
 | <a href="docs/screenshots/09-admin-mobile.png"><img src="docs/screenshots/09-admin-mobile.png" alt="09 · Mobile admin" width="420"></a> | Management cards at 390px |
+| <a href="docs/screenshots/10-group-pass.png"><img src="docs/screenshots/10-group-pass.png" alt="10 · Group QR pass" width="420"></a> | Confirmation, lead guest and copyable ticket code |
+| <a href="docs/screenshots/11-staff-verification.png"><img src="docs/screenshots/11-staff-verification.png" alt="11 · Staff verification" width="420"></a> | Live ticket status and party details for staff |
+| <a href="docs/screenshots/12-review-mobile.png"><img src="docs/screenshots/12-review-mobile.png" alt="Review and editable lead guest at 320px" width="270"></a> | Review and editable lead guest at 320px |
+| <a href="docs/screenshots/13-ticket-mobile.png"><img src="docs/screenshots/13-ticket-mobile.png" alt="Issued mobile ticket and print action" width="270"></a> | Issued mobile ticket and print action |
+| <a href="docs/screenshots/14-registration.png"><img src="docs/screenshots/14-registration.png" alt="Registration with password visibility controls" width="270"></a> | Registration with password visibility controls |
 
 ## Deployment
 
@@ -264,6 +274,8 @@ The optional Render and Vercel preview has configuration and an [operator setup 
 **Codex integration.** OpenAI Codex coordinated the work on one TicketBox repository. GPT‑6 Luna and GPT‑6.2 Sol agents split the interface, regression, assessment and release checks. The team found repeat-seed inventory changes, a refresh race across account changes, inaccurate large price totals, stale event controls and truncated admin pagination. The [design audit](docs/design-and-skill-audit.md) links the named references to actual changes and checks.
 
 **Playbill rebuild (2026-12-11).** A later OpenCode session (Muse Spark via the OpenCode harness) ran parallel audit agents over both candidate apps, selected TicketBox on evidence, then rebuilt the frontend from sourced design research — NZ Design Week, DICE, Ruhrtriennale, transitions.dev, Hallmark, make-interfaces-feel-better and Vercel's guidelines, recorded in the [design audit](docs/design-and-skill-audit.md) source map. Fixes were test-first; the pass also caught a stored-session validation bug (numeric backend ids rejected at boot) and added an axe accessibility gate. Its derived session record sits in [prompts](prompts/2026-12-11-opencode-grandmaster-rebuild.md) with the same native-export gap noted below.
+
+**Ticket pass and frontend polish.** Codex coordinated GPT‑6 Luna and GPT‑6.2 Sol agents for design, booking, staff verification and browser checks. OpenAI ImageGen revised the theatre photograph and created four atmospheric category photographs. The final visual pass used GPT‑6 Luna agents to review ticket selection, management forms, launch behavior and browser accessibility. The [frontend design audit](docs/frontend-visual-refresh.md) links the research to the code and records the booking and data choices.
 
 **Workflow reflection for owner review.** AI accelerated the first implementation and surfaced edge cases early. The useful output was the ability to turn each finding into a concrete regression and check it against the real app. The owner still needs to review the changes and supply their own account of how AI affected their decisions before submission.
 

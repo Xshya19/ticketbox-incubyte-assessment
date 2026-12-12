@@ -5,6 +5,18 @@ import SearchFilters from '../src/components/SearchFilters'
 import { renderWithProviders } from './test-utils'
 
 describe('SearchFilters', () => {
+  it('explains unsupported precision instead of dropping a price silently', async () => {
+    const user = userEvent.setup()
+    const onSearch = vi.fn()
+    renderWithProviders(<SearchFilters onSearch={onSearch} onClear={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'Filters' }))
+    await user.type(screen.getByLabelText('Max price'), '142.159')
+    await user.click(screen.getByRole('button', { name: 'Apply filters' }))
+    expect(screen.getByLabelText('Max price')).toHaveFocus()
+    expect(screen.getByRole('alert')).toHaveTextContent(/decimal places/i)
+    expect(onSearch).not.toHaveBeenCalled()
+  })
+
   it('submits the filter payload on Search', async () => {
     const user = userEvent.setup()
     const onSearch = vi.fn()
@@ -12,6 +24,7 @@ describe('SearchFilters', () => {
       <SearchFilters onSearch={onSearch} onClear={vi.fn()} />,
     )
     await user.type(screen.getByLabelText(/search events/i), 'rock')
+    await user.click(screen.getByRole('button', { name: 'Filters', exact: true }))
     await user.selectOptions(screen.getByLabelText(/category/i), 'concert')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
     expect(onSearch).toHaveBeenCalledWith({ q: 'rock', category: 'concert' })
@@ -24,6 +37,7 @@ describe('SearchFilters', () => {
       <SearchFilters onSearch={vi.fn()} onClear={onClear} />,
     )
     await user.type(screen.getByLabelText(/search events/i), 'rock')
+    await user.click(screen.getByRole('button', { name: 'Filters', exact: true }))
     await user.type(screen.getByLabelText(/venue/i), 'Town Hall')
     await user.click(
       screen.getByRole('button', { name: /clear filters/i }),
@@ -39,6 +53,7 @@ describe('SearchFilters', () => {
     renderWithProviders(
       <SearchFilters onSearch={onSearch} onClear={vi.fn()} />,
     )
+    await user.click(screen.getByRole('button', { name: 'Filters', exact: true }))
     await user.type(screen.getByLabelText(/from date/i), '2026-12-20')
     await user.type(screen.getByLabelText(/to date/i), '2026-12-10')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
@@ -57,6 +72,7 @@ describe('SearchFilters', () => {
     renderWithProviders(
       <SearchFilters onSearch={vi.fn()} onClear={vi.fn()} />,
     )
+    await user.click(screen.getByRole('button', { name: 'Filters', exact: true }))
     await user.type(screen.getByLabelText(/from date/i), '2026-12-20')
     await user.type(screen.getByLabelText(/to date/i), '2026-12-10')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
@@ -82,6 +98,7 @@ describe('SearchFilters', () => {
     renderWithProviders(
       <SearchFilters onSearch={vi.fn()} onClear={vi.fn()} />,
     )
+    await user.click(screen.getByRole('button', { name: 'Filters', exact: true }))
     await user.type(screen.getByLabelText(/min price/i), '900')
     await user.type(screen.getByLabelText(/max price/i), '100')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
@@ -111,10 +128,12 @@ describe('SearchFilters', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(toggle).toHaveAttribute('aria-controls', 'advanced-search-filters')
     expect(screen.getByLabelText('Search events')).toBeInTheDocument()
+    expect(screen.getByLabelText('Category')).not.toBeVisible()
     expect(screen.getByRole('button', { name: /^search$/i })).toBeInTheDocument()
 
     await user.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByLabelText('Category')).toBeVisible()
     const dateFrom = screen.getByLabelText('From date')
     const dateTo = screen.getByLabelText('To date')
     await user.type(dateFrom, '2026-12-20')

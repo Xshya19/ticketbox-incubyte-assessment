@@ -1,24 +1,39 @@
-/* TicketBox design tokens (Tailwind v4 CSS-first config).
-   §6.3 token set: warm paper background, on-sale red primary,
-   teal/amber seat states, blue focus ring. */
-
+/* TicketBox visual foundations. The stage frames discovery and account entry.
+   Pearl paper and ribbon-colored actions carry throughout the application. */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Archivo", "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  --color-paper: #fbf7ef;
-  --color-card: #ffffff;
-  --color-ink: #1b1a17;
-  --color-muted: #6e6a61;
-  --color-line: #e7dfcf;
-  --color-control-edge: #897c6a;
-  --color-primary: #d92d20;
-  --color-primary-hover: #b42318;
-  --color-teal: #0e7490;
-  /* Dark enough for small text on its tinted badge background
-     (#b45309 on amber/10 measured 4.39:1 — below AA for text-xs). */
-  --color-amber: #92400e;
-  --color-success: #15803d;
-  --color-danger: #b42318;
-  --color-focus: #1d4ed8;
+  --color-paper: #f9f4f2;
+  --color-card: #fffdfc;
+  --color-panel: #f3e8e7;
+  --color-ink: #291d26;
+  --color-muted: #65535e;
+  --color-line: #dfcfd4;
+  --color-control-edge: #8c7281;
+  --color-primary: #ad2146;
+  --color-primary-hover: #861832;
+  --color-on-primary: #ffffff;
+  --color-stage: #32172b;
+  --color-stage-copy: #ecdae4;
+  --color-stage-warning: #ffcfac;
+  --color-scan-paper: #ffffff;
+  --color-teal: #0b6d61;
+  --color-amber: #873a22;
+  --color-success: #16653d;
+  --color-danger: #a91e39;
+  --color-focus: #254dbb;
+  --shadow-event-panel: 0 12px 28px -24px rgb(35 16 36 / 42%);
+  --shadow-ticket-modal: 0 24px 70px -32px rgb(23 8 29 / 70%);
+}
+
+/* Lighting for text over the five category photographs. */
+:root {
+  --spotlight-shade: 25 10 22;
+  --spotlight-mid: 32 13 26;
+  --spotlight-foot: 15 5 11;
+  --compact-shade: 22 8 19;
+  --poster-shade: 21 6 18;
+  --account-shade: 24 8 17;
+  --photo-control-edge: rgb(255 253 252 / 65%);
 }

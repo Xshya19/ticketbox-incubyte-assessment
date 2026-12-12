@@ -68,6 +68,7 @@ EVENT_FIELDS = {
     "created_at",
 }
 BOOKING_FIELDS = {
+    "attendee_name",
     "id",
     "event",
     "tickets",

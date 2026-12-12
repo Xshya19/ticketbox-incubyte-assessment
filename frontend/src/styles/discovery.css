@@ -1,0 +1,178 @@
+/* Hallmark audit stamp (2026-12-12). Only the selected event image loads. */
+.tb-spotlight {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 20rem;
+  margin-bottom: 1.25rem;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: var(--color-stage);
+  color: var(--color-on-primary);
+}
+
+.tb-spotlight-art,
+.tb-spotlight::after {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 66% 48%;
+}
+
+.tb-spotlight::after {
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgb(var(--spotlight-shade) / 96%) 0%, rgb(var(--spotlight-mid) / 84%) 30%, rgb(var(--spotlight-mid) / 64%) 48%, transparent 79%),
+    linear-gradient(0deg, rgb(var(--spotlight-foot) / 54%), transparent 50%);
+  content: '';
+}
+
+.tb-spotlight-body {
+  width: min(61%, 42rem);
+  min-width: 0;
+  padding: 2.35rem 1.5rem 2.35rem 2.6rem;
+}
+
+.tb-spotlight-name {
+  display: -webkit-box;
+  margin-top: 0.85rem;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 4.1vw, 3.45rem);
+  font-weight: 800;
+  letter-spacing: -0.038em;
+  line-height: 1.025;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tb-spotlight-controls {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tb-spotlight-controls span {
+  border-radius: 2rem;
+  padding: 0.22rem 0.65rem;
+  background: rgb(var(--spotlight-shade) / 74%);
+}
+
+.tb-spotlight-controls button {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid var(--photo-control-edge);
+  border-radius: 50%;
+  background-color: rgb(var(--spotlight-shade) / 68%);
+  color: var(--color-on-primary);
+}
+
+.tb-spotlight-controls button:focus-visible {
+  outline: 2px solid var(--color-on-primary);
+  outline-offset: 3px;
+}
+
+.tb-spotlight-controls button:hover {
+  background-color: var(--color-card);
+  color: var(--color-stage);
+}
+
+.tb-search {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-card);
+}
+
+.tb-event-poster {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 13rem;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 1.25rem;
+  background: var(--color-stage);
+  color: var(--color-card);
+}
+
+.tb-event-poster img,
+.tb-event-poster::after {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 65% 45%;
+}
+
+.tb-event-poster::after {
+  z-index: -1;
+  background: linear-gradient(0deg, rgb(var(--poster-shade) / 96%), rgb(var(--poster-shade) / 58%) 47%, transparent 100%);
+  content: '';
+}
+
+@media (min-width: 640px) {
+  .tb-event-poster { min-height: 17rem; padding: 2rem; }
+}
+
+@media (max-width: 767px) {
+  .tb-spotlight {
+    min-height: 19rem;
+    align-items: end;
+    margin-bottom: 1rem;
+    border-radius: 1rem;
+  }
+
+  .tb-spotlight::after {
+    background:
+      linear-gradient(0deg, rgb(var(--compact-shade) / 97%) 2%, rgb(var(--compact-shade) / 84%) 33%, rgb(var(--compact-shade) / 65%) 62%, transparent 100%);
+  }
+
+  .tb-spotlight-name {
+    margin-top: 0.55rem;
+    font-size: clamp(1.74rem, 7.55vw, 2.625rem);
+    line-height: 1.04;
+    text-wrap: pretty;
+    -webkit-line-clamp: 3;
+  }
+
+  .tb-spotlight-body {
+    width: 100%;
+    padding: 5rem 1.25rem 1.25rem;
+  }
+
+  .tb-spotlight-controls {
+    top: 0.85rem;
+    right: 0.85rem;
+    bottom: auto;
+  }
+
+  .tb-search {
+    padding: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tb-spotlight-art { animation: spotlight-in 220ms ease-out; }
+  .tb-spotlight-controls button { transition: color 150ms ease, background-color 150ms ease, scale 150ms ease; }
+  .tb-spotlight-controls button:active { scale: 0.96; }
+}
+
+@keyframes spotlight-in {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}

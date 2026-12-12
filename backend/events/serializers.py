@@ -28,6 +28,9 @@ class EventSerializer(serializers.ModelSerializer):
     code = serializers.CharField(max_length=20)
     ticket_price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
     seats_available = StrictIntegerField(min_value=0, max_value=2147483647)
+    expected_seats_available = StrictIntegerField(
+        min_value=0, max_value=2147483647, required=False, write_only=True
+    )
 
     class Meta:
         model = Event
@@ -40,6 +43,7 @@ class EventSerializer(serializers.ModelSerializer):
             "date_time",
             "ticket_price",
             "seats_available",
+            "expected_seats_available",
             "total_seats",
             "is_sold_out",
             "has_started",

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=TicketBox
+Comment=Start TicketBox and open the booking app
+Exec=gnome-terminal --window --title=TicketBox --working-directory=/home/kali/Documents/Codex/2026-12-10/run-npx-skills-use-https-github/work/TicketBox-full/event-ticket-booking/ticketbox -- /home/kali/Documents/Codex/2026-12-10/run-npx-skills-use-https-github/work/TicketBox-full/event-ticket-booking/ticketbox/launch-ticketbox.sh
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;
+StartupNotify=true

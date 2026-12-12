@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import EventDetailPage from '../src/pages/EventDetailPage'
+import { AuthContext } from '../src/auth/context'
 import { makeEvent, makeBooking, renderWithProviders } from './test-utils'
 
 vi.mock('../src/api/events', async (importOriginal) => {
@@ -22,9 +23,23 @@ const mockedBookEvent = vi.mocked(bookEvent)
 
 function renderDetail(route = '/events/11111111-1111-1111-1111-111111111111') {
   return renderWithProviders(
-    <Routes>
-      <Route path="/events/:id" element={<EventDetailPage />} />
-    </Routes>,
+    <AuthContext.Provider value={{
+      user: {
+        id: '99999999-9999-9999-9999-999999999999',
+        email: 'guest@ticketbox.test',
+        full_name: 'Alex Example',
+        role: 'user',
+      },
+      isAuthenticated: true,
+      isLoading: false,
+      login: vi.fn(),
+      register: vi.fn(),
+      logout: vi.fn(),
+    }}>
+      <Routes>
+        <Route path="/events/:id" element={<EventDetailPage />} />
+      </Routes>
+    </AuthContext.Provider>,
     { route },
   )
 }
@@ -192,7 +207,7 @@ describe('EventDetailPage (deep)', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('free event shows a ₹0 total in the confirm modal', async () => {
+  it('labels the total Free in the confirmation for a free event', async () => {
     const user = userEvent.setup()
     mockedGetEvent.mockResolvedValue(
       makeEvent({ ticket_price: '0.00', seats_available: 5 }),
@@ -205,6 +220,6 @@ describe('EventDetailPage (deep)', () => {
     const dialog = await screen.findByRole('dialog', {
       name: /confirm booking/i,
     })
-    expect(within(dialog).getByText(/total: free/i)).toBeInTheDocument()
+    expect(within(dialog).getByText('Total', { exact: true }).nextElementSibling).toHaveTextContent('Free')
   })
 })

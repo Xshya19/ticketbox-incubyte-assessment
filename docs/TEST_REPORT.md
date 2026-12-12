@@ -1,5 +1,55 @@
 # TicketBox test report
 
+## Current working checkout
+
+Verified the current frontend pass on 12 December 2026 UTC with PostgreSQL and system Chromium. Browser tests ran from an isolated source copy with a fresh `npm ci` install. The Django suite used the project virtual environment. All test data came from disposable databases and synthetic accounts.
+
+| Suite | Passed | Coverage or scope |
+| --- | ---: | --- |
+| Django and PostgreSQL | 660 | 97.26% statement coverage, above the 90% project threshold |
+| Optional performance and scale | 19 | Pagination, query counts and booking history on seeded datasets |
+| React and Vitest | 275 | 92.35% line coverage and 87.37% branch coverage |
+| Chromium and Playwright | 35 | All browser journeys passed on a clean install with retries disabled. |
+| Firefox ESR and Selenium | 1 | A separate end-to-end check covered registration, highlight navigation, filtering, booking, opening the saved pass and cancellation. |
+
+Ruff lint and formatting, mypy, system checks, migration drift, ESLint and the production frontend build passed. The previous clean-install check passed on both stacks and the updated dependencies returned zero advisory hits in npm and pip-audit. The main production chunk was about 149 kB gzip and the main stylesheet about 12 kB gzip.
+
+### Latest visual and interaction checks
+
+- The unfiltered dashboard displays actual events with one highlight per available category. Navigating among them keeps keyboard focus on the selected arrow. Reduced-motion mode disables the entrance transitions. The spotlight is omitted when filters are active.
+- Chromium displayed the first event title at 390 × 844 and 1440 × 900. The 390px event page showed the ticket selector and booking action without scrolling. The 320px review and expanded history both fit the viewport.
+- The organizer editor was checked at 320, 360, 390, 640, 768, 1024, 1280 and 1920 CSS pixels. Explicit single-column grid sizing resolved a 24px overflow in the Schedule section on smaller screens.
+- Invalid search precision now produces a field error. The timezone regression spans the 23-hour calendar day in Chicago. A search, event detail and return journey restored the selected category.
+- With two tickets open, the print action included one selected pass. ZXing decoded the printed QR to the selected booking ID. The other guest and screen controls were absent from extracted PDF text.
+- The account-loading state now provides a page heading and status. Login and registration passed the AccessLint checks. Hallmark returned zero failures. Its white-color suggestions concern contrast and the QR quiet zone. Its staff success warning was checked against real confirmed and cancelled API responses.
+- A reload during initial session restoration could spend a rotating token twice. A fresh access token now avoids that extra request. Expired access and invalid sessions exercise the refresh and login paths in the browser suite.
+- The admin test helper now waits for the table and active page before looking for a row. The previous helper could start searching during the loading state and wait for an incorrectly named pagination control.
+
+## Issues verified and fixed
+
+| Area | Reproduced issue | Result |
+| --- | --- | --- |
+| Installation | The pinned pytest-env release required pytest 9.1.1 while the project pinned pytest 8.4.2. A new environment could not install the test tools. | Matched pytest-env 1.10.0 with pytest 9.1.1. [pytest-env metadata](https://pypi.org/project/pytest-env/1.10.0/). |
+| Dependency advisories | The package audit flagged the old Django REST Framework runtime and the old pytest development tool. | Updated the pins to Django REST Framework 3.18.2 and pytest 9.1.1. [Django REST Framework package](https://pypi.org/project/djangorestframework/3.18.2/), [pytest release](https://github.com/pytest-dev/pytest/releases/tag/9.1.1). |
+| Account boundaries | One tab could retain its previous account and booking cache while the credentials changed in a second tab. | Account changes replace private cache and route state. Requests and late responses are rejected if their account changes. A live two-tab test confirmed that signing out removes the previous account's booking view. |
+| Organizer inventory | Saving a venue change with an older seat count could increase capacity after another person booked. | The organizer's baseline is compared under the existing row lock. Metadata changes preserve live inventory. Conflicting intentional seat edits return `409 INVENTORY_CHANGED` without partial writes. Unchanged local dates preserve the original timestamp, including the repeated daylight-saving hour. |
+| Booking history | Returning to a recently visited booking list could hide the newly issued pass for up to the cache window. | Successful booking invalidates the history query. The focused regression uses the same fresh query cache for both visits. |
+| Seat display | The admin table could show the old seat count after a successful seat addition while the event list refetched. | The table uses the confirmed inventory from the mutation response while the list refreshes. |
+| Local launcher | An existing dependency directory could keep outdated packages after a manifest change. | The launcher syncs both manifests. A disposable startup check verified the upgrade and a second start without reinstalling. |
+| Search recovery | Active filters disappeared when nothing matched. | Individual filter buttons stay available with zero results, preserve the other constraints and move focus to the updated results. |
+| Accessible purchase | The seat warning lacked contrast on the dark booking panel, and the copy button's accessible name differed from its visible label. | The warning uses a light stage text color and the copy button uses its visible label. The live pass journey runs axe on the warning state, the issued pass and staff verification. |
+| Mobile ticket | Expanding a ticket nested its QR under a narrow date column and pushed it well below the initial viewport. | The open pass uses the full card width. On phones the QR precedes the long ticket details. A software decoder matched the same booking reference on the issued pass, the 320px expanded booking and a 144dpi render of the PDF. [Mobile pass](screenshots/13-ticket-mobile.png). |
+
+The rendered review also covered keyboard disclosure, focus after confirmation, copy feedback, Escape and focus restore for dialogs, reduced motion, visible form boundaries and responsive reflow. The first event title fit at 390 × 844 and 1440 × 900. Axe found zero serious or critical issues on the exercised states. For source decisions and the precise contrast pairs, see the [frontend audit](frontend-visual-refresh.md).
+
+## Release boundaries
+
+These checks cover local Chromium, Firefox ESR and PostgreSQL. A software decoder confirmed that the QR references match the selected bookings. Physical scanners, simultaneous refresh rotation in separate tabs, human screen-reader use, remote CI and production hosting require separate verification. Staff lookup reads booking status and party details.
+
+The refreshed Git bundle must be generated from the final commit. The assessment file timestamp is about an hour before the initial repository commit. The original invitation timestamp and exact submission URL are not in the files here. The assessment's original AI history requirement remains open for several sessions. [Assessment audit](assessment-audit.md), [conversation provenance](../prompts/provenance/README.md).
+
+## Previous committed release
+
 - Date of verification: 2026-12-11
 - Application and test commit: `c5416af` (deep audit fix wave on the Playbill rebuild)
 - HEAD after that commit is docs/evidence only; no code changed after `c5416af` for the counts below.

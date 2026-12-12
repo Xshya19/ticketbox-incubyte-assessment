@@ -148,7 +148,7 @@ def test_update_moves_total_seats_by_seats_available_delta(api_client):
 
     response = client.put(
         f"{EVENTS_URL}/{event.id}",
-        _update_payload(event, seats_available=250),
+        _update_payload(event, seats_available=250, expected_seats_available=198),
         format="json",
     )
 
@@ -160,6 +160,62 @@ def test_update_moves_total_seats_by_seats_available_delta(api_client):
     event.refresh_from_db()
     assert event.seats_available == 250
     assert event.total_seats == 252
+
+
+@pytest.mark.django_db
+def test_update_keeps_concurrent_sales_when_admin_leaves_inventory_unchanged(api_client):
+    client, _ = _authed_client(api_client, "admin@example.com", "admin")
+    event = _make_event(seats_available=10, total_seats=10)
+    # The edit page was loaded at 10, then two tickets sold before its PUT.
+    event.seats_available = 8
+    event.total_seats = 10
+    event.save(update_fields=["seats_available", "total_seats"])
+
+    response = client.put(
+        f"{EVENTS_URL}/{event.id}",
+        _update_payload(
+            event,
+            venue="Updated venue",
+            seats_available=10,
+            expected_seats_available=10,
+        ),
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.data["seats_available"] == 8
+    assert response.data["total_seats"] == 10
+    event.refresh_from_db()
+    assert event.venue == "Updated venue"
+    assert event.seats_available == 8
+
+
+@pytest.mark.django_db
+def test_update_conflicts_when_admin_changes_inventory_after_concurrent_sale(api_client):
+    client, _ = _authed_client(api_client, "admin@example.com", "admin")
+    event = _make_event(seats_available=10, total_seats=10)
+    event.seats_available = 8
+    event.total_seats = 10
+    event.save(update_fields=["seats_available", "total_seats"])
+
+    response = client.put(
+        f"{EVENTS_URL}/{event.id}",
+        _update_payload(
+            event,
+            venue="Must not be saved",
+            seats_available=6,
+            expected_seats_available=10,
+        ),
+        format="json",
+    )
+
+    assert response.status_code == 409
+    assert _error(response)["code"] == "INVENTORY_CHANGED"
+    assert "reload" in _error(response)["message"].lower()
+    event.refresh_from_db()
+    assert event.venue == "Town Hall, Bhuj"
+    assert event.seats_available == 8
+    assert event.total_seats == 10
 
 
 @pytest.mark.django_db

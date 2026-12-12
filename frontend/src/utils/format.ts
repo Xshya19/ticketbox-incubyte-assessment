@@ -6,16 +6,6 @@
  * formatter guards against invalid input instead of rendering
  * "undefined, NaN:NaN". */
 
-/** NZ-style taxonomy: each category carries a colour block plus its
- * written label, reused identically on every surface. */
-export const CATEGORY_BLOCK: Record<string, string> = {
-  concert: 'bg-primary',
-  conference: 'bg-teal',
-  sports: 'bg-ink',
-  theatre: 'bg-amber',
-  other: 'bg-control-edge',
-}
-
 const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en-IN', { weekday: 'short' })
 const MONTH_FORMAT = new Intl.DateTimeFormat('en-IN', { month: 'short' })
 
@@ -52,7 +42,7 @@ export function formatEventDate(dateTime: string): string {
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12
   const ampm = hour24 < 12 ? 'AM' : 'PM'
   const minutes = String(d.getMinutes()).padStart(2, '0')
-  return `${WEEKDAY_FORMAT.format(d)}, ${d.getDate()} ${MONTH_FORMAT.format(d)} at ${hour12}:${minutes} ${ampm}`
+  return `${WEEKDAY_FORMAT.format(d)}, ${d.getDate()} ${MONTH_FORMAT.format(d)} ${d.getFullYear()} at ${hour12}:${minutes} ${ampm}`
 }
 
 const TIME_FORMAT = new Intl.DateTimeFormat('en-IN', {

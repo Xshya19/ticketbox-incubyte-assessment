@@ -26,6 +26,8 @@ export interface Booking {
     date_time: string
   }
   tickets: number
+  /** Optional for compatibility with older API responses and fixtures. */
+  attendee_name?: string
   total_price: string
   status: string
   booked_at: string
@@ -71,9 +73,12 @@ export async function searchEvents(
   page = 1,
   pageSize = 10,
 ): Promise<Paginated<EventItem>> {
+  const timeZone = filters.date_from || filters.date_to
+    ? Intl.DateTimeFormat().resolvedOptions().timeZone
+    : undefined
   const { data } = await apiClient.get<Paginated<EventItem>>(
     '/events/search',
-    { params: { ...filters, page, page_size: pageSize } },
+    { params: { ...filters, time_zone: timeZone, page, page_size: pageSize } },
   )
   return data
 }
@@ -86,9 +91,11 @@ export async function getEvent(id: string): Promise<EventItem> {
 export async function bookEvent(
   id: string,
   tickets: number,
+  attendeeName?: string,
 ): Promise<Booking> {
   const { data } = await apiClient.post<Booking>(`/events/${id}/book`, {
     tickets,
+    ...(attendeeName === undefined ? {} : { attendee_name: attendeeName }),
   })
   return data
 }
@@ -103,6 +110,10 @@ export interface EventInput {
   seats_available: number
 }
 
+export interface EventUpdateInput extends EventInput {
+  expected_seats_available?: number
+}
+
 /** Create an event (admin). `total_seats` starts equal to `seats_available`. */
 export async function createEvent(payload: EventInput): Promise<EventItem> {
   const { data } = await apiClient.post<EventItem>('/events', payload)
@@ -112,7 +123,7 @@ export async function createEvent(payload: EventInput): Promise<EventItem> {
 /** Full update of an event (admin); `code` may change but must stay unique. */
 export async function updateEvent(
   id: string,
-  payload: EventInput,
+  payload: EventUpdateInput,
 ): Promise<EventItem> {
   const { data } = await apiClient.put<EventItem>(`/events/${id}`, payload)
   return data

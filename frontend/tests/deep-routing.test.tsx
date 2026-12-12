@@ -1,9 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../src/App'
-import { makeEvent } from './test-utils'
+import { makeBooking, makeEvent } from './test-utils'
 import {
   ACCESS_TOKEN_KEY,
   REFRESH_TOKEN_KEY,
@@ -14,6 +14,7 @@ vi.mock('../src/api/auth', () => ({
   login: vi.fn(),
   register: vi.fn(),
   refreshAuth: vi.fn(),
+  logout: vi.fn(async () => undefined),
 }))
 
 vi.mock('../src/api/events', () => ({
@@ -73,6 +74,14 @@ beforeEach(() => {
 })
 
 describe('App routing (deep)', () => {
+  it('provides a named loading view while restoring a session', async () => {
+    seedSession()
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: 'TicketBox' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading')
+    expect(await screen.findByText('Rock Night Live')).toBeVisible()
+  })
+
   it('an unknown route shows a 404 page instead of silently landing on the dashboard', async () => {
     seedSession()
     window.history.pushState({}, '', '/no-such-page')
@@ -194,5 +203,33 @@ describe('App routing (deep)', () => {
     expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull()
     expect(localStorage.getItem(USER_KEY)).toBeNull()
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+  })
+
+  it('starts with fresh booking history when another tab signs the same user in again', async () => {
+    seedSession()
+    const firstSession = localStorage.getItem(USER_KEY)
+    vi.mocked(listMyBookings)
+      .mockResolvedValueOnce({ count: 1, next: null, previous: null, results: [makeBooking()] })
+      .mockResolvedValueOnce({ count: 0, next: null, previous: null, results: [] })
+    window.history.pushState({}, '', '/bookings')
+    render(<App />)
+    await screen.findByText('Rock Night Live')
+
+    // Rotating the token pair does not replace the current booking cache.
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'rotated-refresh')
+    act(() => window.dispatchEvent(new StorageEvent('storage', {
+      key: REFRESH_TOKEN_KEY, storageArea: localStorage,
+    })))
+    expect(screen.getByText('Rock Night Live')).toBeInTheDocument()
+    expect(vi.mocked(listMyBookings)).toHaveBeenCalledTimes(1)
+
+    const replacement = JSON.stringify({ ...JSON.parse(firstSession!), session: 'another-login' })
+    localStorage.setItem(USER_KEY, replacement)
+    act(() => window.dispatchEvent(new StorageEvent('storage', {
+      key: USER_KEY, oldValue: firstSession, newValue: replacement, storageArea: localStorage,
+    })))
+    expect(await screen.findByText('You have no bookings yet.')).toBeInTheDocument()
+    expect(screen.queryByText('Rock Night Live')).not.toBeInTheDocument()
+    expect(vi.mocked(listMyBookings)).toHaveBeenCalledTimes(2)
   })
 })

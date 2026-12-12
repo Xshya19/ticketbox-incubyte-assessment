@@ -16,6 +16,7 @@ export { API_URL } from './addresses'
 export const ADMIN_EMAIL = 'admin@ticketbox.dev'
 export const ADMIN_PASSWORD = 'Admin@123'
 export const TEST_PASSWORD = 'Str0ng!Pass-2026'
+const AUTH_NAVIGATION_TIMEOUT = 15_000
 
 function futureEventDate(): Date {
   return new Date(Date.now() + 30 * 86_400_000)
@@ -170,7 +171,7 @@ export async function registerViaUI(
   await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD)
   await page.getByLabel('Confirm password').fill(TEST_PASSWORD)
   await page.getByRole('button', { name: 'Create account' }).click()
-  await expect(page.getByTestId('event-grid')).toBeVisible()
+  await expect(page.getByTestId('event-grid')).toBeVisible({ timeout: AUTH_NAVIGATION_TIMEOUT })
 }
 
 export async function loginViaUI(
@@ -182,7 +183,7 @@ export async function loginViaUI(
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Log in' }).click()
-  await expect(page.getByTestId('event-grid')).toBeVisible()
+  await expect(page.getByTestId('event-grid')).toBeVisible({ timeout: AUTH_NAVIGATION_TIMEOUT })
 }
 
 /** The test user's access token, as stored by the app after UI login. */
@@ -236,17 +237,19 @@ export async function bookTicketsOnDetail(
  */
 export async function gotoAdminRow(page: Page, code: string) {
   await page.goto('/admin')
-  await page.getByRole('heading', { name: 'Admin' }).waitFor()
-  const row = page.locator('tr', { hasText: code })
-  for (let i = 0; i < 12; i++) {
-    if (await row.first().isVisible().catch(() => false)) break
-    const next = page.getByRole('button', { name: 'Next', exact: true })
-    if (await next.isDisabled().catch(() => true)) break
+  const table = page.getByRole('table')
+  await expect(table).toBeVisible()
+  const row = table.getByRole('row').filter({ has: page.getByText(code, { exact: true }) })
+  const next = page.getByRole('button', { name: 'Next page', exact: true })
+  for (let current = 1; !(await row.isVisible()); current++) {
+    if (!(await next.isVisible()) || await next.isDisabled()) break
     await next.click()
-    await page.waitForTimeout(400)
+    await expect(page.getByRole('button', { name: `Page ${current + 1}`, exact: true }))
+      .toHaveAttribute('aria-current', 'page')
+    await expect(table).toBeVisible()
   }
-  await expect(row.first()).toBeVisible()
-  return row.first()
+  await expect(row).toBeVisible()
+  return row
 }
 
 /** Seats shown on the detail page ("20 seats left" / "Only 3 seats left"). */

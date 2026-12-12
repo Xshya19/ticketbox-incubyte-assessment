@@ -94,7 +94,7 @@ def list_upcoming_events():
 
     Sold-out events are included; the list shows them as sold out.
     """
-    return Event.objects.filter(date_time__gte=timezone.now()).order_by("date_time")
+    return Event.objects.filter(date_time__gte=timezone.now()).order_by("date_time", "id")
 
 
 def get_event_or_404(event_id):
@@ -140,7 +140,7 @@ def search_events(params):
     return apply_search_filters(base, params)
 
 
-def update_event(event, **fields):
+def update_event(event, *, expected_seats_available=None, **fields):
     """Full update of an event (PUT).
 
     Same rules as create: the date must stay in the future (A7,
@@ -175,6 +175,19 @@ def update_event(event, **fields):
                 )
             new_seats = fields.get("seats_available", current.seats_available)
             old_seats = current.seats_available
+            if expected_seats_available is not None:
+                if new_seats == expected_seats_available:
+                    # The editor did not change inventory. Preserve sales that
+                    # landed after its GET instead of restoring the stale count.
+                    new_seats = current.seats_available
+                elif current.seats_available != expected_seats_available:
+                    raise DomainError(
+                        "INVENTORY_CHANGED",
+                        "Event inventory changed while you were editing. "
+                        "Reload the event and try again.",
+                        status=409,
+                    )
+                fields["seats_available"] = new_seats
             new_total = current.total_seats + new_seats - old_seats
             if new_total < new_seats or new_total > MAX_DATABASE_INTEGER:
                 raise DomainError(

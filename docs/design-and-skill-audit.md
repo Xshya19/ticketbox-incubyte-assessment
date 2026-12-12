@@ -1,5 +1,7 @@
 # Design and skill audit
 
+The [current visual review](frontend-visual-refresh.md) covers the event spotlight, booking and staff workflows. The earlier design decisions below document the iterations that led to this version.
+
 ## Design decision
 
 The [design spec](superpowers/specs/2026-12-11-ticketbox-competition-design.md) compares a full visual rewrite, a focused improvement to the booking flow, and a narrow bug-fix pass. The focused improvement kept the paper, ink, red action and teal availability palette, Archivo and Inter, and the ticket-stub cards. Four discovery sketches explored different layouts. The selected direction brings the lineup, price, availability and the booking action together beneath a short, generic theatre hero.

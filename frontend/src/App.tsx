@@ -1,10 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react'
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
-import { BrowserRouter, Link, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { CalendarDays, LogOut, Settings2, Ticket, TicketCheck } from 'lucide-react'
+import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './hooks/useAuth'
 import { ToastProvider } from './components/Toast'
 import AdminRoute from './components/AdminRoute'
+import LoadingPage from './components/LoadingPage'
 import ProtectedRoute from './components/ProtectedRoute'
 import RouteErrorBoundary from './components/RouteErrorBoundary'
 import DashboardPage from './pages/DashboardPage'
@@ -15,14 +17,11 @@ import RegisterPage from './pages/RegisterPage'
 
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 const AdminEventForm = lazy(() => import('./components/AdminEventForm'))
-
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false } },
-})
+const VerifyTicketPage = lazy(() => import('./pages/VerifyTicketPage'))
 
 function NotFoundPage() {
   return (
-    <main className="mx-auto max-w-[1200px] bg-paper px-6 py-16 font-sans text-ink">
+    <main className="tb-page">
       <h1 className="font-display text-3xl font-extrabold tracking-tight">
         That page doesn&apos;t exist.
       </h1>
@@ -31,7 +30,7 @@ function NotFoundPage() {
       </p>
       <Link
         to="/"
-        className="mt-6 inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        className="tb-primary mt-6"
       >
         Browse events
       </Link>
@@ -41,50 +40,53 @@ function NotFoundPage() {
 
 function Header() {
   const { user, logout } = useAuth()
-  const queryClient = useQueryClient()
-  const handleLogout = () => {
-    queryClient.removeQueries({ queryKey: ['bookings', 'me'] })
-    logout()
-  }
+  const { pathname } = useLocation()
+  if (!user && (pathname === '/login' || pathname === '/register')) return null
+  const navClass = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-muted hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-[current=page]:bg-panel aria-[current=page]:text-stage sm:px-3'
   return (
-    <header className="border-b-2 border-ink bg-paper">
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 font-sans text-ink sm:px-6 sm:py-3">
+    <header className="border-b border-line bg-card">
+      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-1 px-4 py-2 font-sans text-ink sm:px-6 sm:py-2.5">
         <Link
           to="/"
-          className="inline-flex min-h-11 items-center font-display text-2xl font-extrabold tracking-[-0.03em] transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg font-display text-lg font-extrabold tracking-tight hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:gap-2 sm:text-[1.375rem]"
         >
-          TicketBox<span aria-hidden="true" className="text-primary">.</span>
+          <span className="grid size-8 place-items-center rounded-lg bg-primary text-white" aria-hidden="true">
+            <Ticket size={19} focusable="false" />
+          </span>
+          TicketBox
         </Link>
         {user && (
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-1 sm:gap-2">
             <nav
               aria-label="Account navigation"
-              className="flex items-center gap-1 sm:gap-3"
+              className="flex items-center gap-1"
             >
-              <Link
-                to="/bookings"
-                className="inline-flex min-h-11 items-center px-2.5 text-sm font-medium text-ink hover:bg-paper hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-              >
-                My bookings
-              </Link>
+              <NavLink to="/" end className={`${navClass} max-sm:hidden`}>
+                <CalendarDays size={17} aria-hidden="true" />
+                Events
+              </NavLink>
+              <NavLink to="/bookings" title="My bookings" className={navClass}>
+                <TicketCheck size={18} aria-hidden="true" />
+                <span className={user.role === 'admin' ? 'max-[420px]:sr-only' : 'max-[340px]:sr-only'}>My bookings</span>
+              </NavLink>
               {user.role === 'admin' && (
-                <Link
-                  to="/admin"
-                  className="inline-flex min-h-11 items-center px-2.5 text-sm font-medium text-ink hover:bg-paper hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                >
-                  Admin
-                </Link>
+                <NavLink to="/admin" title="Admin" className={navClass}>
+                  <Settings2 size={18} aria-hidden="true" />
+                  <span className="max-sm:sr-only">Admin</span>
+                </NavLink>
               )}
             </nav>
-            <span className="hidden max-w-56 truncate text-sm text-muted sm:inline" title={user.email}>
+            <span className="ml-2 hidden max-w-52 truncate border-l border-line pl-4 text-sm text-muted lg:inline" title={user.email}>
               {user.email}
             </span>
             <button
               type="button"
-              onClick={handleLogout}
-              className="inline-flex min-h-11 items-center border border-control-edge bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              onClick={logout}
+              title="Log out"
+              className="tb-secondary min-w-11 border-transparent bg-transparent px-2 sm:px-3"
             >
-              Log out
+              <LogOut size={17} aria-hidden="true" focusable="false" />
+              <span className="max-sm:sr-only">Log out</span>
             </button>
           </div>
         )}
@@ -119,9 +121,7 @@ function RouteContent({ children }: { children: ReactNode }) {
 
   return (
     <div id="app-content" ref={content} tabIndex={-1} className="focus:outline-none">
-      {/* Enter-only route transition (transitions-dev 08 adaptation):
-          keyed by pathname so each navigation plays it once. */}
-      <div key={pathname} className="route-enter">
+      <div key={pathname}>
         {children}
       </div>
     </div>
@@ -132,13 +132,7 @@ function LazyRoutes() {
   const { pathname } = useLocation()
   return (
     <RouteErrorBoundary resetKey={pathname}>
-      <Suspense
-        fallback={
-          <main className="mx-auto max-w-[1200px] px-6 py-8 text-ink">
-            <p role="status" className="text-sm text-muted">Loading page…</p>
-          </main>
-        }
-      >
+      <Suspense fallback={<LoadingPage />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -175,6 +169,14 @@ function LazyRoutes() {
             }
           />
           <Route
+            path="/admin/tickets/verify"
+            element={
+              <AdminRoute>
+                <VerifyTicketPage />
+              </AdminRoute>
+            }
+          />
+          <Route
             path="/admin/events/new"
             element={
               <AdminRoute>
@@ -197,28 +199,44 @@ function LazyRoutes() {
   )
 }
 
-function App() {
+function SessionContent() {
+  const [queryClient] = useState(() => new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  }))
+
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <ToastProvider>
-          <BrowserRouter>
-            <div className="min-h-screen bg-paper">
-              <a
-                href="#app-content"
-                className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:bg-card focus:px-3 focus:font-semibold focus:text-ink focus:ring-2 focus:ring-focus"
-              >
-                Skip to content
-              </a>
-              <Header />
-              <RouteContent>
-                <LazyRoutes />
-              </RouteContent>
-            </div>
-          </BrowserRouter>
-        </ToastProvider>
-      </AuthProvider>
+      <ToastProvider>
+        <div className="min-h-screen bg-paper">
+          <a
+            href="#app-content"
+            className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:bg-card focus:px-3 focus:font-semibold focus:text-ink focus:ring-2 focus:ring-focus"
+          >
+            Skip to content
+          </a>
+          <Header />
+          <RouteContent>
+            <LazyRoutes />
+          </RouteContent>
+        </div>
+      </ToastProvider>
     </QueryClientProvider>
+  )
+}
+
+function SessionBoundary() {
+  const { sessionKey } = useAuth()
+  // A new sign-in must not inherit private queries, mutations, or page state.
+  return <SessionContent key={sessionKey ?? 'signed-out'} />
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <SessionBoundary />
+      </BrowserRouter>
+    </AuthProvider>
   )
 }
 

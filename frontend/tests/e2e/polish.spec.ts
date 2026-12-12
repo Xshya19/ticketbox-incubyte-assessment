@@ -181,12 +181,11 @@ test('polish: no-results search shows empty-state copy and Clear filters restore
     ).toBeVisible()
     await expect(
       page.getByText(
-        'No events match your search. Try widening the dates or clearing the price filter.',
+        'Remove an applied filter to broaden your search.',
       ),
     ).toBeVisible()
-    // The EmptyState action is the second "Clear filters" on the page
-    // (the search form's own button is the first).
-    await page.getByRole('button', { name: 'Clear filters' }).nth(1).click()
+    await page.getByRole('region', { name: 'Event results' })
+      .getByRole('button', { name: 'Clear filters', exact: true }).click()
     await expect(page.getByTestId('event-grid')).toBeVisible()
   } finally {
     await ctx.cleanup()
@@ -205,7 +204,7 @@ test('polish: My Bookings empty state shows copy and Browse events action', asyn
     await expect(page.getByText('You have no bookings yet.')).toBeVisible()
     await expect(
       page.getByText(
-        "You haven't booked any tickets yet. Browse events and grab a seat.",
+        'Your tickets and QR codes will appear here after you book.',
       ),
     ).toBeVisible()
     await page.getByRole('button', { name: 'Browse events' }).click()

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Plus, Pencil, ScanLine, Trash2 } from 'lucide-react'
 import {
   deleteEvent,
   getApiErrorMessage,
@@ -34,6 +35,8 @@ export default function AdminPage() {
     mutationFn: (event) => deleteEvent(event.id),
     onSuccess: (_data, event) => {
       void queryClient.invalidateQueries({ queryKey: ['events'] })
+      queryClient.removeQueries({ queryKey: ['event', event.id], exact: true })
+      void queryClient.invalidateQueries({ queryKey: ['bookings', 'me'] })
       setDeleting(null)
       showToast(`Deleted event ${event.name}`)
     },
@@ -62,33 +65,37 @@ export default function AdminPage() {
   const upcomingEvents = events.filter(
     (event) => new Date(event.date_time) > new Date(),
   ).length
-  const ticketsSold = events.reduce(
+  const seatsTaken = events.reduce(
     (sum, event) => sum + (event.total_seats - event.seats_available),
     0,
   )
 
   return (
-    <main className="mx-auto max-w-[1200px] bg-paper px-6 py-8 font-sans text-ink">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <main className="tb-page">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight">
+          <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
             Admin
           </h1>
-          <p className="mt-1 text-sm text-muted">Manage events.</p>
+          <p className="mt-2 text-sm text-muted">Manage events and ticket inventory.</p>
         </div>
-        <Link
-          to="/admin/events/new"
-          className="inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          Add event
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/admin/tickets/verify" className="tb-secondary">
+            <ScanLine aria-hidden="true" className="size-4" />
+            Verify a ticket
+          </Link>
+          <Link to="/admin/events/new" className="tb-primary">
+            <Plus aria-hidden="true" className="size-4 stroke-[1.8]" />
+            Add event
+          </Link>
+        </div>
       </div>
 
       <div className="mt-6">
         {isLoading ? (
           <Skeleton variant="rows" count={5} label="Loading events" />
         ) : isError ? (
-          <div className="flex flex-col items-start gap-3 border border-line bg-card px-6 py-10">
+          <div className="tb-surface flex flex-col items-start gap-3 px-6 py-10">
             <p role="alert" className="font-display text-xl font-bold">
               Couldn&apos;t load events.
             </p>
@@ -100,7 +107,7 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="inline-flex min-h-11 items-center bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="tb-primary"
             >
               Retry
             </button>
@@ -120,48 +127,48 @@ export default function AdminPage() {
         ) : (
           <>
             <div
-              className="mb-5 grid grid-cols-1 gap-3 tabular-nums sm:grid-cols-3"
+              className="mb-5 grid grid-cols-3 gap-2 border-y border-line py-3 tabular-nums sm:gap-0"
               aria-live="polite"
             >
-              <p className="border border-line bg-card px-4 py-3 text-sm shadow-sm">
-                <span className="font-display text-2xl font-bold text-ink">
+              <p className="flex min-w-0 flex-col gap-1 text-xs sm:flex-row sm:items-baseline sm:gap-2 sm:border-r sm:border-line sm:py-1 sm:text-sm">
+                <span className="font-display text-xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-2xl text-ink">
                   {totalEvents}
                 </span>{' '}
                 <span className="text-muted">
                   total {totalEvents === 1 ? 'event' : 'events'}
                 </span>
               </p>
-              <p className="border border-line bg-card px-4 py-3 text-sm shadow-sm">
-                <span className="font-display text-2xl font-bold text-ink">
+              <p className="flex min-w-0 flex-col gap-1 text-xs sm:flex-row sm:items-baseline sm:gap-2 sm:border-r sm:border-line sm:px-3 sm:py-1 sm:text-sm">
+                <span className="font-display text-xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-2xl text-ink">
                   {upcomingEvents}
                 </span>{' '}
                 <span className="text-muted">upcoming on this page</span>
               </p>
-              <p className="border border-line bg-card px-4 py-3 text-sm shadow-sm">
-                <span className="font-display text-2xl font-bold text-primary">
-                  {ticketsSold}
+              <p className="flex min-w-0 flex-col gap-1 text-xs sm:flex-row sm:items-baseline sm:gap-2 sm:py-1 sm:pl-3 sm:text-sm">
+                <span className="font-display text-xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-2xl text-primary">
+                  {seatsTaken}
                 </span>{' '}
-                <span className="text-muted">tickets sold on this page</span>
+                <span className="text-muted">seats taken on this page</span>
               </p>
             </div>
 
-            <div className="space-y-3 lg:hidden">
+            <div className="grid gap-3 md:grid-cols-2 lg:hidden">
               {events.map((event) => (
                 <article
                   key={event.id}
-                  className="border border-line bg-card p-4 shadow-sm"
+                  className="tb-surface p-4 sm:p-5"
                 >
                   <p
                     translate="no"
-                    className="font-mono text-xs font-medium tracking-wide text-muted"
+                    className="text-xs font-medium text-muted [overflow-wrap:anywhere]"
                   >
                     {event.code}
                   </p>
-                  <h2 className="mt-1 font-display text-lg font-bold leading-snug [overflow-wrap:anywhere]">
+                  <h2 className="mt-1 font-display text-xl font-semibold leading-snug tracking-[-0.02em] [overflow-wrap:anywhere]">
                     {event.name}
                   </h2>
-                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm tabular-nums">
-                    <div>
+                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm tabular-nums [overflow-wrap:anywhere]">
+                    <div className="col-span-full">
                       <dt className="text-xs font-medium text-muted">
                         Date
                       </dt>
@@ -177,89 +184,98 @@ export default function AdminPage() {
                       <dt className="text-xs font-medium text-muted">
                         Seats left
                       </dt>
-                      <dd className="mt-0.5">
-                        {event.seats_available}/{event.total_seats}
+                      <dd className={`mt-0.5 ${event.seats_available === 0 ? 'font-semibold text-danger' : ''}`}>
+                        <span>{event.seats_available}/{event.total_seats}</span>
+                        {event.seats_available === 0 && (
+                          <span className="ml-2 inline-flex rounded-sm bg-rose-50 px-1.5 py-0.5 text-xs font-medium text-danger">
+                            Sold out
+                          </span>
+                        )}
                       </dd>
                     </div>
                   </dl>
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-                    <Link
-                      to={`/admin/events/${event.id}/edit`}
-                      className="inline-flex min-h-11 items-center border border-control-edge bg-transparent px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                    >
-                      Edit
-                    </Link>
+                  <div className="mt-4 space-y-2 border-t border-line pt-3">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/admin/events/${event.id}/edit`}
+                        className="tb-secondary inline-flex gap-2 px-3"
+                      >
+                        <Pencil aria-hidden="true" className="size-4 stroke-[1.7]" />
+                        Edit
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setDeleting(event)}
+                        className="tb-danger inline-flex gap-2 px-3"
+                      >
+                        <Trash2 aria-hidden="true" className="size-4 stroke-[1.7]" />
+                        Delete
+                      </button>
+                    </div>
                     <AddSeatsControl event={event} idSuffix="mobile" />
-                    <button
-                      type="button"
-                      onClick={() => setDeleting(event)}
-                      className="inline-flex min-h-11 items-center border border-danger/40 bg-transparent px-3 py-2 text-sm font-medium text-danger hover:bg-danger/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                    >
-                      Delete
-                    </button>
                   </div>
                 </article>
               ))}
             </div>
 
-            <div className="hidden overflow-x-auto border border-line bg-card shadow-sm lg:block">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-line text-muted">
-                    <th scope="col" className="px-4 py-3 font-medium">
-                      Code
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-medium">
-                      Name
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-medium">
-                      Date
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-medium">
-                      Price
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-medium">
-                      Seats
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-medium">
-                      Actions
-                    </th>
+            <div className="tb-surface hidden overflow-hidden lg:block">
+              <table className="w-full table-fixed text-left text-sm">
+                <thead className="border-b border-line bg-panel text-muted">
+                  <tr>
+                    <th scope="col" className="px-5 py-3 font-semibold">Event</th>
+                    <th scope="col" className="w-[18%] px-3 py-3 font-semibold">Date</th>
+                    <th scope="col" className="w-[10%] px-3 py-3 font-semibold">Price</th>
+                    <th scope="col" className="w-[13%] px-3 py-3 font-semibold">Seats left</th>
+                    <th scope="col" className="w-[14rem] px-3 py-3 font-semibold">Inventory</th>
+                    <th scope="col" className="w-28 px-3 py-3 text-center font-semibold">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-line">
                   {events.map((event) => (
-                    <tr
-                      key={event.id}
-                      className="border-b border-line last:border-b-0"
-                    >
-                      <td translate="no" className="px-4 py-3 font-mono text-xs font-medium">
-                        {event.code}
+                    <tr key={event.id} className="hover:bg-paper/70">
+                      <td className="px-5 py-4 [overflow-wrap:anywhere]">
+                        <span className="block font-display text-base font-bold leading-snug tracking-tight">
+                          {event.name}
+                        </span>
+                        <span translate="no" className="mt-1 block text-xs font-medium text-muted">
+                          {event.code}
+                        </span>
                       </td>
-                      <td className="px-4 py-3 [overflow-wrap:anywhere]">{event.name}</td>
-                      <td className="px-4 py-3 text-muted">
-                        {formatEventDate(event.date_time)}
+                      <td className="px-3 py-4 text-muted">
+                        <time dateTime={event.date_time} className="text-pretty">{formatEventDate(event.date_time)}</time>
                       </td>
-                      <td className="px-4 py-3 tabular-nums">
+                      <td className="px-3 py-4 tabular-nums [overflow-wrap:anywhere]">
                         {formatINR(event.ticket_price)}
                       </td>
-                      <td className="px-4 py-3 tabular-nums">
-                        {event.seats_available}/{event.total_seats}
+                      <td className="px-3 py-4 tabular-nums [overflow-wrap:anywhere]">
+                        <span className={event.seats_available === 0 ? 'font-semibold text-danger' : undefined}>
+                          {event.seats_available}/{event.total_seats}
+                        </span>
+                        {event.seats_available === 0 && (
+                          <span className="mt-1 block text-xs font-semibold text-danger">Sold out</span>
+                        )}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-2">
+                      <td className="px-3 py-3">
+                        <AddSeatsControl event={event} idSuffix="table" />
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex justify-end">
                           <Link
                             to={`/admin/events/${event.id}/edit`}
-                            className="inline-flex min-h-11 items-center border border-control-edge bg-transparent px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                            title="Edit"
+                            className="tb-secondary size-11 border-transparent bg-transparent p-0"
                           >
-                            Edit
+                            <Pencil aria-hidden="true" className="size-[17px] stroke-[1.75]" />
+                            <span className="sr-only">Edit</span>
                           </Link>
-                          <AddSeatsControl event={event} idSuffix="table" />
                           <button
                             type="button"
+                            title="Delete"
                             onClick={() => setDeleting(event)}
-                            className="inline-flex min-h-11 items-center border border-danger/40 bg-transparent px-3 py-2 text-sm font-medium text-danger hover:bg-danger/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                            className="tb-danger size-11 border-transparent bg-transparent p-0"
                           >
-                            Delete
+                            <Trash2 aria-hidden="true" className="size-[17px] stroke-[1.75]" />
+                            <span className="sr-only">Delete</span>
                           </button>
                         </div>
                       </td>

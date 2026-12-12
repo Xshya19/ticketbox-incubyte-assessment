@@ -97,7 +97,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             role={toast.kind === 'error' ? 'alert' : 'status'}
-            className={`t-toast flex items-center gap-1 py-1.5 pl-4 pr-1.5 text-sm font-medium text-white shadow-lg ${
+            className={`t-toast flex items-center gap-1 rounded-xl py-1.5 pl-4 pr-1.5 text-sm font-medium text-white shadow-lg ${
               toast.kind === 'success' ? 'bg-success' : 'bg-danger'
             } ${toast.entered && !toast.leaving ? 'is-open' : ''}`}
           >

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { ArrowRight, Clock3, MapPin } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
 import type { EventItem } from '../api/events'
+import EventCategoryIcon from './EventCategoryIcon'
 import { useEventStarted } from '../hooks/useEventStarted'
 import {
-  CATEGORY_BLOCK,
   eventDay,
   eventMonth,
   formatEventDate,
@@ -15,141 +15,80 @@ interface EventCardProps {
   event: EventItem
 }
 
-/**
- * One ruled Playbill listing entry (not a card): an oversized date
- * index, the event name set as poster type, and a footer row carrying
- * price, seats and the booking action. Red is spent only on the CTA,
- * the sold-out stamp, and the ≤10-seats warning.
- */
 export default function EventCard({ event }: EventCardProps) {
+  const { search } = useLocation()
   const soldOut = event.is_sold_out || event.seats_available <= 0
   const started = useEventStarted(event.date_time, event.has_started)
   const lowSeats = !soldOut && event.seats_available <= 10
-
-  const { label, reason } = started
-    ? { label: 'Event started', reason: 'This event has already started.' }
-    : soldOut
-      ? { label: 'Sold out', reason: 'No seats are left for this event.' }
-      : event.is_bookable
-        ? { label: 'Book tickets', reason: undefined }
-        : { label: 'Booking unavailable', reason: 'Tickets cannot be booked for this event.' }
-  const disabled = reason !== undefined
-  const priceLabel = formatPrice(event.ticket_price)
-
-  // The stamp animates only when seats hit zero while the page is open
-  // (cold loads render it at rest — no grid-wide stampede). Tracked per
-  // event id so a reused component can never replay a cold stamp.
-  const [stampAnimating, setStampAnimating] = useState(false)
-  const prevSoldOutRef = useRef<{ id: string; soldOut: boolean }>({
-    id: event.id,
-    soldOut,
-  })
-  useEffect(() => {
-    const prev = prevSoldOutRef.current
-    const becameSoldOut = prev.id === event.id && soldOut && !prev.soldOut
-    prevSoldOutRef.current = { id: event.id, soldOut }
-    if (!becameSoldOut) return
-    setStampAnimating(true)
-    const timer = window.setTimeout(() => setStampAnimating(false), 300)
-    return () => window.clearTimeout(timer)
-  }, [event.id, soldOut])
-
-  const ctaClass =
-    'inline-flex min-h-11 items-center px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:bg-line disabled:text-ink'
+  const bookable = !started && !soldOut && event.is_bookable
+  const fullDate = formatEventDate(event.date_time)
 
   return (
-    <article
-      aria-label={event.name}
-      className="group flex gap-4 border-b border-control-edge/40 py-5 first:pt-0 last:border-b-0 sm:gap-6"
-    >
-      {/* Date index */}
-      <div className="w-[68px] shrink-0 sm:w-[84px]">
-        <span className="block font-display text-[34px] font-extrabold leading-none tracking-[-0.02em] text-ink tabular-nums">
+    <article aria-label={event.name} className="tb-surface tb-ticket">
+      <div aria-hidden="true" className="flex flex-col items-center gap-1 border-r border-dashed border-line bg-panel px-2 pt-5">
+        <span className="font-display text-3xl font-extrabold leading-none text-stage tabular-nums sm:text-4xl">
           {eventDay(event.date_time)}
         </span>
-        <span className="mt-1 block text-sm font-semibold text-ink">
+        <span className="text-xs font-semibold text-muted">
           {eventMonth(event.date_time)}
-        </span>
-        <span className="mt-0.5 block text-xs text-muted tabular-nums">
-          {formatEventTime(event.date_time)}
         </span>
       </div>
 
-      {/* Listing */}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-3">
-          <p className="flex items-center gap-2 text-[12px] font-semibold text-ink">
-            <span
-              aria-hidden="true"
-              className={`inline-block h-2.5 w-2.5 shrink-0 ${CATEGORY_BLOCK[event.category] ?? 'bg-control-edge'}`}
-            />
-            <span className="capitalize">{event.category}</span>
-          </p>
-          <p translate="no" className="font-mono text-[11px] text-muted">
-            {event.code}
-          </p>
-        </div>
-        <h4 className="mt-1.5 font-display text-[21px] font-bold leading-snug tracking-[-0.015em] text-ink [overflow-wrap:anywhere] group-focus-within:underline group-focus-within:decoration-primary group-focus-within:decoration-2 group-focus-within:underline-offset-4">
+      <div className="flex min-w-0 flex-col gap-2 px-3 py-4 sm:px-4 sm:py-5">
+        <p className="flex items-center gap-2 text-xs font-semibold text-muted">
+          <EventCategoryIcon category={event.category} className="shrink-0" />
+          <span className="capitalize">{event.category}</span>
+        </p>
+        <h4 className="text-pretty font-display text-lg font-bold leading-tight tracking-tight text-ink [overflow-wrap:anywhere] sm:text-[1.3125rem]">
           {event.name}
         </h4>
-        <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">
-          {event.venue}
-        </p>
-        <p className="mt-0.5 text-sm text-muted tabular-nums">
-          {formatEventDate(event.date_time)}
-        </p>
+        <div className="space-y-1 text-sm text-muted">
+          <p className="flex min-w-0 items-start gap-2">
+            <MapPin className="mt-0.5 shrink-0" size={15} strokeWidth={1.75} aria-hidden="true" focusable="false" />
+            <span className="[overflow-wrap:anywhere]">{event.venue}</span>
+          </p>
+          <p className="flex min-w-0 items-start gap-2">
+            <Clock3 className="mt-0.5 shrink-0" size={15} strokeWidth={1.75} aria-hidden="true" />
+            <time dateTime={event.date_time}>
+              <span className="sr-only">{fullDate}</span>
+              <span aria-hidden="true">{formatEventTime(event.date_time)}</span>
+            </time>
+          </p>
+        </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="font-display text-lg font-extrabold tracking-[-0.01em] text-ink tabular-nums">
-            {priceLabel}
-          </span>
-          {soldOut ? (
-            <>
-              <span className="text-sm text-muted tabular-nums">
-                No seats left
-              </span>
-              {!started && (
-                <span
-                  className={`inline-block -rotate-4 border-2 border-primary px-2.5 py-1 font-display text-xs font-extrabold text-danger ${
-                    stampAnimating ? 'stamp-in' : ''
-                  }`}
-                >
-                  Sold out
-                </span>
-              )}
-            </>
-          ) : lowSeats ? (
-            <span className="text-sm font-semibold text-amber tabular-nums">
-              Only {event.seats_available} seats left
-            </span>
-          ) : (
-            <span className="text-sm text-muted tabular-nums">
-              {event.seats_available} seats left
-            </span>
-          )}
-          <span className="flex-1" />
-          {disabled && soldOut && !started ? (
-            // The stamp already states sold-out once; a second disabled
-            // "Sold out" button would just duplicate it (and its title
-            // tooltip is unreachable by keyboard/touch anyway).
-            null
-          ) : disabled ? (
-            <button
-              type="button"
-              disabled
-              title={reason}
-              className={`${ctaClass} bg-primary text-white`}
-            >
-              {label}
-            </button>
-          ) : (
+        <div className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
+          <div className="min-w-0">
+            <p className="font-display text-lg font-extrabold leading-tight text-ink tabular-nums [overflow-wrap:anywhere]">
+              {formatPrice(event.ticket_price)}
+            </p>
+            <p className={`mt-0.5 text-xs font-medium tabular-nums ${lowSeats && !started ? 'text-amber' : 'text-muted'}`}>
+              {soldOut
+                ? 'No seats left'
+                : event.seats_available === 1
+                  ? 'Only 1 seat left'
+                  : lowSeats && !started
+                  ? `Only ${event.seats_available} seats left`
+                  : `${event.seats_available} seats left`}
+            </p>
+          </div>
+          {bookable ? (
             <Link
               to={`/events/${event.id}`}
+              state={{ search }}
               aria-label={`Book tickets for ${event.name}`}
-              className={`${ctaClass} bg-primary text-white hover:bg-primary-hover motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.96]`}
+              className="tb-primary whitespace-nowrap px-3 text-[0.8125rem] sm:px-4 sm:text-sm"
             >
-              {label}
+              Book tickets
+              <ArrowRight size={15} aria-hidden="true" focusable="false" />
             </Link>
+          ) : soldOut && !started ? (
+            <span className="rounded-full bg-panel px-3 py-1.5 text-sm font-semibold text-danger">
+              Sold out
+            </span>
+          ) : (
+            <button type="button" disabled className="tb-secondary">
+              {started ? 'Event started' : 'Booking unavailable'}
+            </button>
           )}
         </div>
       </div>

@@ -9,8 +9,10 @@ service layer, which owns rules.
 """
 
 from decimal import Decimal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.db.models import Q, QuerySet
+from django.db.models.functions import TruncDate
 from rest_framework import serializers
 
 from events.models import Event
@@ -24,12 +26,19 @@ class EventSearchSerializer(serializers.Serializer):
     venue = serializers.CharField(required=False, max_length=200)
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)
+    time_zone = serializers.CharField(required=False, max_length=100)
     min_price = serializers.DecimalField(
         max_digits=10, decimal_places=2, required=False, min_value=Decimal("0")
     )
     max_price = serializers.DecimalField(
         max_digits=10, decimal_places=2, required=False, min_value=Decimal("0")
     )
+
+    def validate_time_zone(self, value):
+        try:
+            return ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise serializers.ValidationError("Use a valid IANA time zone.") from None
 
 
 def apply_search_filters(queryset: QuerySet, params: dict) -> QuerySet:
@@ -41,12 +50,15 @@ def apply_search_filters(queryset: QuerySet, params: dict) -> QuerySet:
         queryset = queryset.filter(category=params["category"])
     if params.get("venue"):
         queryset = queryset.filter(venue__icontains=params["venue"])
-    if params.get("date_from"):
-        queryset = queryset.filter(date_time__date__gte=params["date_from"])
-    if params.get("date_to"):
-        queryset = queryset.filter(date_time__date__lte=params["date_to"])
+    if params.get("date_from") or params.get("date_to"):
+        # A visitor's calendar day can span two UTC dates or a DST change.
+        queryset = queryset.alias(local_day=TruncDate("date_time", tzinfo=params.get("time_zone")))
+        if params.get("date_from"):
+            queryset = queryset.filter(local_day__gte=params["date_from"])
+        if params.get("date_to"):
+            queryset = queryset.filter(local_day__lte=params["date_to"])
     if params.get("min_price") is not None:
         queryset = queryset.filter(ticket_price__gte=params["min_price"])
     if params.get("max_price") is not None:
         queryset = queryset.filter(ticket_price__lte=params["max_price"])
-    return queryset.order_by("date_time")
+    return queryset.order_by("date_time", "id")

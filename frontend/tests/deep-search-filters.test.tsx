@@ -12,10 +12,13 @@ describe('SearchFilters (deep)', () => {
     vi.resetAllMocks()
   })
 
-  function renderFilters() {
-    return renderWithProviders(
+  async function renderFilters(user?: ReturnType<typeof userEvent.setup>) {
+    renderWithProviders(
       <SearchFilters onSearch={onSearch} onClear={onClear} />,
     )
+    if (user) {
+      await user.click(screen.getByRole('button', { name: 'Filters', exact: true }))
+    }
   }
 
   async function fillAll(user: ReturnType<typeof userEvent.setup>) {
@@ -30,7 +33,7 @@ describe('SearchFilters (deep)', () => {
 
   it('submits every filter in one payload', async () => {
     const user = userEvent.setup()
-    renderFilters()
+    await renderFilters(user)
     await fillAll(user)
     await user.click(screen.getByRole('button', { name: /^search$/i }))
     expect(onSearch).toHaveBeenCalledTimes(1)
@@ -47,14 +50,14 @@ describe('SearchFilters (deep)', () => {
 
   it('submitting with no filters sends an empty object', async () => {
     const user = userEvent.setup()
-    renderFilters()
+    await renderFilters()
     await user.click(screen.getByRole('button', { name: /^search$/i }))
     expect(onSearch).toHaveBeenCalledWith({})
   })
 
   it('whitespace-only search text and venue are dropped, not sent', async () => {
     const user = userEvent.setup()
-    renderFilters()
+    await renderFilters(user)
     await user.type(screen.getByLabelText(/search events/i), '   ')
     await user.type(screen.getByLabelText(/venue/i), '  ')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
@@ -63,7 +66,7 @@ describe('SearchFilters (deep)', () => {
 
   it('leading/trailing spaces in the search text are trimmed', async () => {
     const user = userEvent.setup()
-    renderFilters()
+    await renderFilters()
     await user.type(screen.getByLabelText(/search events/i), '  jazz  ')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
     expect(onSearch).toHaveBeenCalledWith({ q: 'jazz' })
@@ -71,7 +74,7 @@ describe('SearchFilters (deep)', () => {
 
   it('typing does not submit until Search is clicked', async () => {
     const user = userEvent.setup()
-    renderFilters()
+    await renderFilters(user)
     await user.type(screen.getByLabelText(/search events/i), 'rock')
     await user.selectOptions(screen.getByLabelText(/category/i), 'sports')
     expect(onSearch).not.toHaveBeenCalled()
@@ -79,7 +82,7 @@ describe('SearchFilters (deep)', () => {
 
   it('rejects min price above max price instead of sending a nonsense range', async () => {
     const user = userEvent.setup()
-    renderFilters()
+    await renderFilters(user)
     await user.type(screen.getByLabelText(/min price/i), '2000')
     await user.type(screen.getByLabelText(/max price/i), '500')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
@@ -93,7 +96,7 @@ describe('SearchFilters (deep)', () => {
 
   it('equal min and max price is a valid single-price search', async () => {
     const user = userEvent.setup()
-    renderFilters()
+    await renderFilters(user)
     await user.type(screen.getByLabelText(/min price/i), '1000')
     await user.type(screen.getByLabelText(/max price/i), '1000')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
@@ -105,7 +108,7 @@ describe('SearchFilters (deep)', () => {
 
   it('equal from and to dates are valid (a single-day search)', async () => {
     const user = userEvent.setup()
-    renderFilters()
+    await renderFilters(user)
     await user.type(screen.getByLabelText(/from date/i), '2026-12-20')
     await user.type(screen.getByLabelText(/to date/i), '2026-12-20')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
@@ -117,7 +120,7 @@ describe('SearchFilters (deep)', () => {
 
   it('a date-order error clears once the dates are fixed and the search goes through', async () => {
     const user = userEvent.setup()
-    renderFilters()
+    await renderFilters(user)
     await user.type(screen.getByLabelText(/from date/i), '2026-12-31')
     await user.type(screen.getByLabelText(/to date/i), '2026-12-01')
     await user.click(screen.getByRole('button', { name: /^search$/i }))
@@ -140,7 +143,7 @@ describe('SearchFilters (deep)', () => {
 
   it('Clear filters resets every field, clears the error and calls onClear', async () => {
     const user = userEvent.setup()
-    renderFilters()
+    await renderFilters(user)
     await fillAll(user)
     await user.click(screen.getByRole('button', { name: /clear filters/i }))
     expect(onClear).toHaveBeenCalledTimes(1)
@@ -167,7 +170,7 @@ describe('SearchFilters (deep)', () => {
 
   it('Clear filters also clears a date-order error', async () => {
     const user = userEvent.setup()
-    renderFilters()
+    await renderFilters(user)
     await user.type(screen.getByLabelText(/from date/i), '2026-12-31')
     await user.type(screen.getByLabelText(/to date/i), '2026-12-01')
     await user.click(screen.getByRole('button', { name: /^search$/i }))

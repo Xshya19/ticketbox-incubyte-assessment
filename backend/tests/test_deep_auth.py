@@ -921,9 +921,7 @@ def test_password_length_cap_128_accepted_129_rejected(api_client):
     )
     assert login.status_code == 200
 
-    rejected = _register(
-        api_client, email="second@example.com", password=accepted + "x"
-    )
+    rejected = _register(api_client, email="second@example.com", password=accepted + "x")
     assert rejected.status_code == 400
     assert _err(rejected)["code"] == "VALIDATION_ERROR"
 

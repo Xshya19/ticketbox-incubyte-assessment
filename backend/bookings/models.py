@@ -29,6 +29,7 @@ class Booking(models.Model):
         on_delete=models.CASCADE,
         related_name="bookings",
     )
+    attendee_name = models.CharField(max_length=150, blank=True, default="")
     tickets = models.PositiveIntegerField()
     # Supports the largest event price (NUMERIC(10,2)) multiplied by
     # the largest supported event capacity (a signed 32-bit integer).

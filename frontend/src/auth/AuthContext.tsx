@@ -1,11 +1,13 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react'
 import { AuthContext } from './context'
+import { sessionIdentity } from './sessionIdentity'
 import {
   login as apiLogin,
   logout as apiLogout,
@@ -58,45 +60,112 @@ function bootRefresh(token: string): ReturnType<typeof refreshAuth> {
 }
 
 function storeSession(access: string, refresh: string, user: AuthUser) {
+  // Unpublish the old identity before swapping its credentials, then
+  // publish a new identity even when the same account signs in again.
+  const sessionKey = JSON.stringify({
+    ...user,
+    session: crypto.getRandomValues(new Uint32Array(4)).join('-'),
+  })
+  localStorage.removeItem(USER_KEY)
   localStorage.setItem(ACCESS_TOKEN_KEY, access)
   localStorage.setItem(REFRESH_TOKEN_KEY, refresh)
-  // There is no /api/auth/me endpoint, so the user object from
-  // login/register is stored alongside the tokens and restored on load.
-  localStorage.setItem(USER_KEY, JSON.stringify(user))
+  localStorage.setItem(USER_KEY, sessionKey)
+  return { user, sessionKey }
+}
+
+function clearSession() {
+  localStorage.removeItem(USER_KEY)
+  localStorage.removeItem(ACCESS_TOKEN_KEY)
+  localStorage.removeItem(REFRESH_TOKEN_KEY)
+}
+
+function readUser(sessionKey: string | null): AuthUser | null {
+  if (sessionKey === null) return null
+  try {
+    const parsed: unknown = JSON.parse(sessionKey)
+    return isAuthUser(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+// Expiry is a scheduling hint. The API still authenticates every request
+// and the interceptor refreshes on a 401. Avoid spending the same rotating
+// refresh token twice when a visitor reloads during startup.
+function hasFreshAccess(user: AuthUser) {
+  const token = localStorage.getItem(ACCESS_TOKEN_KEY)
+  if (!token) return false
+  const parts = token.split('.')
+  if (parts.length !== 3 || !parts[2]) return false
+  try {
+    const claims = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return claims.token_type === 'access' &&
+      String(claims.user_id) === String(user.id) &&
+      typeof claims.exp === 'number' && claims.exp * 1000 > Date.now() + 30_000
+  } catch {
+    return false
+  }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null)
+  const [session, setSession] = useState<{ user: AuthUser; sessionKey: string } | null>(null)
+  const user = session?.user ?? null
+  const sessionKey = session?.sessionKey ?? null
   const [isLoading, setIsLoading] = useState(true)
 
-  // On app load, if a refresh token exists, silently refresh and keep
-  // the stored user session alive across reloads.
+  useLayoutEffect(() => {
+    sessionIdentity.current = sessionKey
+    return () => { sessionIdentity.current = undefined }
+  }, [sessionKey])
+
+  // Restore an existing session and renew only when needed.
   useEffect(() => {
-    const storedUser = localStorage.getItem(USER_KEY)
-    const refresh = localStorage.getItem(REFRESH_TOKEN_KEY)
-    if (!storedUser || !refresh) {
+    function syncSession(event: StorageEvent) {
+      if (event.storageArea !== localStorage) return
+      if (event.key !== USER_KEY && event.key !== REFRESH_TOKEN_KEY && event.key !== null) {
+        return
+      }
+      const storedKey = localStorage.getItem(USER_KEY)
+      // A sign-in briefly unpublishes its identity while replacing tokens.
+      // Wait for the published identity, or the refresh removal on sign-out.
+      if (!storedKey && localStorage.getItem(REFRESH_TOKEN_KEY)) return
+      const storedUser = readUser(storedKey)
+      setSession((current) => {
+        if (storedKey === current?.sessionKey) return current
+        return storedKey && storedUser ? { user: storedUser, sessionKey: storedKey } : null
+      })
       setIsLoading(false)
-      return
     }
-    let parsedUser: AuthUser
-    try {
-      const parsed: unknown = JSON.parse(storedUser)
-      if (!isAuthUser(parsed)) throw new Error('stored user has wrong shape')
-      parsedUser = parsed
-    } catch {
-      // A corrupt or stale stored user must not prevent the app from
-      // booting — drop the broken session and continue unauthenticated.
-      localStorage.removeItem(ACCESS_TOKEN_KEY)
-      localStorage.removeItem(REFRESH_TOKEN_KEY)
-      localStorage.removeItem(USER_KEY)
-      setIsLoading(false)
-      return
-    }
+
+    window.addEventListener('storage', syncSession)
     let cancelled = false
-    setUser(parsedUser)
+    const cleanup = () => {
+      cancelled = true
+      window.removeEventListener('storage', syncSession)
+    }
+    const storedKey = localStorage.getItem(USER_KEY)
+    const refresh = localStorage.getItem(REFRESH_TOKEN_KEY)
+    if (!storedKey || !refresh) {
+      setIsLoading(false)
+      return cleanup
+    }
+    const storedUser = readUser(storedKey)
+    if (!storedUser) {
+      clearSession()
+      setIsLoading(false)
+      return cleanup
+    }
+    const ownsRefresh = () => !cancelled &&
+      localStorage.getItem(USER_KEY) === storedKey &&
+      localStorage.getItem(REFRESH_TOKEN_KEY) === refresh
+    setSession({ user: storedUser, sessionKey: storedKey })
+    if (hasFreshAccess(storedUser)) {
+      setIsLoading(false)
+      return cleanup
+    }
     bootRefresh(refresh)
       .then((res) => {
-        if (!cancelled && res?.access) {
+        if (ownsRefresh() && res?.access) {
           localStorage.setItem(ACCESS_TOKEN_KEY, res.access)
           if (res.refresh) {
             localStorage.setItem(REFRESH_TOKEN_KEY, res.refresh)
@@ -104,24 +173,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       })
       .catch(() => {
-        if (cancelled) return
-        localStorage.removeItem(ACCESS_TOKEN_KEY)
-        localStorage.removeItem(REFRESH_TOKEN_KEY)
-        localStorage.removeItem(USER_KEY)
-        setUser(null)
+        if (ownsRefresh()) clearSession()
+        if (!cancelled && localStorage.getItem(USER_KEY) === null) setSession(null)
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false)
       })
-    return () => {
-      cancelled = true
-    }
+    return cleanup
   }, [])
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiLogin({ email, password })
-    storeSession(res.access, res.refresh, res.user)
-    setUser(res.user)
+    setSession(storeSession(res.access, res.refresh, res.user))
   }, [])
 
   const register = useCallback(
@@ -137,18 +200,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
         password2,
       })
-      storeSession(res.access, res.refresh, res.user)
-      setUser(res.user)
+      setSession(storeSession(res.access, res.refresh, res.user))
     },
     [],
   )
 
   const logout = useCallback(() => {
+    if (localStorage.getItem(USER_KEY) !== sessionIdentity.current) return
     const refresh = localStorage.getItem(REFRESH_TOKEN_KEY)
-    localStorage.removeItem(ACCESS_TOKEN_KEY)
-    localStorage.removeItem(REFRESH_TOKEN_KEY)
-    localStorage.removeItem(USER_KEY)
-    setUser(null)
+    clearSession()
+    setSession(null)
     // Revoke server-side too (blacklist); local state is already clear,
     // so a failed call only means the token dies by expiry instead.
     if (refresh) void apiLogout(refresh).catch(() => undefined)
@@ -157,13 +218,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       user,
+      sessionKey,
       isAuthenticated: user !== null,
       isLoading,
       login,
       register,
       logout,
     }),
-    [user, isLoading, login, register, logout],
+    [user, sessionKey, isLoading, login, register, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

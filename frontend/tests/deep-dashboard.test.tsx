@@ -66,16 +66,33 @@ describe('DashboardPage (deep)', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        /try widening the dates or clearing the price filter/i,
+        /remove an applied filter to broaden your search/i,
       ),
     ).toBeInTheDocument()
     await user.click(
-      // Two "Clear filters" buttons exist: the filter bar's and the
-      // empty state's. Click the empty state's action.
-      screen.getAllByRole('button', { name: /clear filters/i })[1],
+      screen.getByRole('button', { name: 'Clear filters', exact: true }),
     )
     expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
     expect(mockedListEvents).toHaveBeenCalled()
+  })
+
+  it('removes one applied filter from an empty page and keeps the rest', async () => {
+    const user = userEvent.setup()
+    mockedSearchEvents.mockImplementation(async (filters) =>
+      filters.q ? pagedResults([]) : pagedResults([makeEvent()]),
+    )
+    renderWithProviders(<DashboardPage />, {
+      route: '/?q=unmatched&category=concert&page=3',
+    })
+    await screen.findByRole('heading', { name: 'No events match your search' })
+
+    await user.click(screen.getByRole('button', { name: /^remove search “unmatched”$/i }))
+
+    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^remove category concert$/i })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^remove search “unmatched”$/i })).not.toBeInTheDocument()
+    expect(mockedSearchEvents).toHaveBeenLastCalledWith({ category: 'concert' }, 1)
+    expect(screen.getByRole('region', { name: 'Event results' })).toHaveFocus()
   })
 
   it('shows the singular result count for exactly one event', async () => {

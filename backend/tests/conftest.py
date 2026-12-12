@@ -9,9 +9,7 @@ import os
 # DATABASE_URL). Give the in-process suite explicit dev values before
 # anything imports Django settings; subprocess tests override these.
 os.environ.setdefault("DEBUG", "True")
-os.environ.setdefault(
-    "SECRET_KEY", "pytest-only-secret-key-not-for-production-0123456789"
-)
+os.environ.setdefault("SECRET_KEY", "pytest-only-secret-key-not-for-production-0123456789")
 
 import pytest
 from django.core.cache import cache

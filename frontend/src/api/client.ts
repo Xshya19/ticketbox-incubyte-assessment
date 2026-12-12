@@ -1,4 +1,5 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { sessionIdentity } from '../auth/sessionIdentity'
 
 export const ACCESS_TOKEN_KEY = 'ticketbox_access_token'
 export const REFRESH_TOKEN_KEY = 'ticketbox_refresh_token'
@@ -11,6 +12,15 @@ interface SessionRequest extends InternalAxiosRequestConfig {
 }
 
 const requestSessions = new WeakMap<SessionRequest, string | null>()
+const requestIdentities = new WeakMap<SessionRequest, string | null>()
+
+function assertRequestIdentity(config: SessionRequest) {
+  if (!requestIdentities.has(config)) return
+  const expected = requestIdentities.get(config)
+  if (expected !== sessionIdentity.current || expected !== localStorage.getItem(USER_KEY)) {
+    throw new axios.CanceledError('Session changed before the request could complete')
+  }
+}
 
 /** Axios instance for the TicketBox API, with JWT auth attached. */
 export const apiClient = axios.create({
@@ -26,14 +36,28 @@ apiClient.interceptors.request.use((config: SessionRequest) => {
     config.headers.delete('Authorization')
     return config
   }
+  if (/^\/auth\/(login|register|logout)\/?$/.test(config.url ?? '')) {
+    config.headers.delete('Authorization')
+    return config
+  }
 
   // A retry goes through the request interceptor asynchronously again.
   if (config._retryForSession && !config._retryForSession()) {
     throw new axios.CanceledError('Session changed before the request could be retried')
   }
 
+  const identity = sessionIdentity.current
+  if (identity !== undefined) {
+    requestIdentities.set(config, identity)
+    assertRequestIdentity(config)
+  }
+  if (identity === null) {
+    config.headers.delete('Authorization')
+    return config
+  }
   requestSessions.set(config, localStorage.getItem(REFRESH_TOKEN_KEY))
   const token = localStorage.getItem(ACCESS_TOKEN_KEY)
+  assertRequestIdentity(config)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -45,9 +69,9 @@ function isCurrentSession(refresh: string | null | undefined) {
 }
 
 function expireSession() {
+  localStorage.removeItem(USER_KEY)
   localStorage.removeItem(ACCESS_TOKEN_KEY)
   localStorage.removeItem(REFRESH_TOKEN_KEY)
-  localStorage.removeItem(USER_KEY)
 
   if (window.location.pathname !== '/login') {
     window.location.href = '/login'
@@ -87,10 +111,15 @@ function refreshAccessToken(refresh: string): Promise<string> {
 }
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    assertRequestIdentity(response.config)
+    return response
+  },
   async (error: AxiosError) => {
     const original: SessionRequest | undefined = error.config
-    if (error.response?.status !== 401 || !original) throw error
+    if (!original) throw error
+    assertRequestIdentity(original)
+    if (error.response?.status !== 401) throw error
 
     const refresh = requestSessions.get(original)
     if (!isCurrentSession(refresh)) throw error
@@ -110,8 +139,12 @@ apiClient.interceptors.response.use(
     }
 
     if (!isCurrentSession(currentRefresh)) throw error
+    assertRequestIdentity(original)
 
-    original._retryForSession = () => isCurrentSession(currentRefresh)
+    original._retryForSession = () => {
+      assertRequestIdentity(original)
+      return isCurrentSession(currentRefresh)
+    }
     return apiClient(original)
   },
 )

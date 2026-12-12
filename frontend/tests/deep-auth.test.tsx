@@ -62,6 +62,20 @@ beforeEach(() => {
 })
 
 describe('LoginPage (deep)', () => {
+  it('reveals and hides the entered password without submitting the form', async () => {
+    const user = userEvent.setup()
+    renderLogin()
+    const password = screen.getByLabelText('Password')
+    await user.type(password, 'CheckSpelling9')
+    expect(password).toHaveAttribute('type', 'password')
+    await user.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(password).toHaveAttribute('type', 'text')
+    expect(password).toHaveValue('CheckSpelling9')
+    await user.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(password).toHaveAttribute('type', 'password')
+    expect(mockedLogin).not.toHaveBeenCalled()
+  })
+
   it('shows a field error under the email field from the API details map', async () => {
     const user = userEvent.setup()
     mockedLogin.mockRejectedValue(

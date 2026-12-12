@@ -49,6 +49,18 @@ describe('AddSeatsControl final fix wave', () => {
     )
   })
 
+  it('clears the inline validation error as soon as the organizer corrects the value', async () => {
+    const user = userEvent.setup()
+    pending = false
+    renderControl()
+    const input = screen.getByLabelText(/seats to add/i)
+    await user.click(screen.getByRole('button', { name: /add seats/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/whole number/i)
+    await user.type(input, '4')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(input).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('does not submit while a request is pending', async () => {
     const user = userEvent.setup()
     // The mutation is already in flight (isPending true); Enter

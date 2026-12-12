@@ -34,13 +34,10 @@ def test_database_is_postgresql():
 def test_live_database_query():
     """Permanent live-DB proof: a real query runs against the test database.
 
-    pytest-django creates the test database (``ticketbox_test``, per the
-    ``TEST`` name in settings) before this test and destroys it after the
-    run, so this passing proves pytest talks to real PostgreSQL — not an
-    in-memory stand-in — and that the ``ticketbox`` role can create the
-    test database without ``--reuse-db``.
+    pytest-django connects to the configured PostgreSQL test database,
+    with an optional name override so test runs can be isolated.
     """
-    assert connection.settings_dict["NAME"] == "ticketbox_test"
+    assert connection.settings_dict["NAME"] == settings.DATABASES["default"]["TEST"]["NAME"]
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
         assert cursor.fetchone()[0] == 1

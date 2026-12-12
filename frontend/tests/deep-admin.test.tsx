@@ -113,8 +113,8 @@ describe('AdminPage (deep)', () => {
     expect(screen.getByText('upcoming on this page').closest('p')).toHaveTextContent(
       '1 upcoming on this page',
     )
-    expect(screen.getByText('tickets sold on this page').closest('p')).toHaveTextContent(
-      '98 tickets sold on this page',
+    expect(screen.getByText('seats taken on this page').closest('p')).toHaveTextContent(
+      '98 seats taken on this page',
     )
   })
 

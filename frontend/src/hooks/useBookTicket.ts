@@ -5,18 +5,20 @@ export interface BookTicketVariables {
   eventId: string
   tickets: number
   eventName: string
+  attendeeName: string
 }
 
-/** Book tickets, then invalidate the event list and detail queries. */
+/** Refresh inventory and booking history when a new pass is issued. */
 export function useBookTicket() {
   const queryClient = useQueryClient()
   return useMutation<Booking, Error, BookTicketVariables>({
-    mutationFn: ({ eventId, tickets }) => bookEvent(eventId, tickets),
+    mutationFn: ({ eventId, tickets, attendeeName }) => bookEvent(eventId, tickets, attendeeName),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['events'] })
       void queryClient.invalidateQueries({
         queryKey: ['event', variables.eventId],
       })
+      void queryClient.invalidateQueries({ queryKey: ['bookings', 'me'] })
     },
   })
 }

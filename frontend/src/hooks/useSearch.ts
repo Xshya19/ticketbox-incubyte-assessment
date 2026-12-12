@@ -26,8 +26,8 @@ function validDate(value: string): boolean {
   return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value
 }
 
-function validPrice(value: string): boolean {
-  return /^\d+(?:\.\d{1,2})?$/.test(value)
+export function validPrice(value: string): boolean {
+  return /^\d{1,8}(?:\.\d{1,2})?$/.test(value)
 }
 
 function cleanFilters(filters: EventFilters): EventFilters {
@@ -44,7 +44,7 @@ function cleanFilters(filters: EventFilters): EventFilters {
       if (validDate(value)) clean[key] = value
     } else if (key === 'min_price' || key === 'max_price') {
       if (validPrice(value)) clean[key] = value
-    } else {
+    } else if (value.length <= 200) {
       clean[key] = value
     }
   }

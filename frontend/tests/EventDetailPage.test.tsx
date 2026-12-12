@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import EventDetailPage from '../src/pages/EventDetailPage'
+import { AuthContext } from '../src/auth/context'
 import { makeEvent, renderWithProviders } from './test-utils'
 
 vi.mock('../src/api/events', async (importOriginal) => {
@@ -21,6 +22,43 @@ const mockedGetEvent = vi.mocked(getEvent)
 const mockedBookEvent = vi.mocked(bookEvent)
 
 describe('EventDetailPage', () => {
+  it('prefills an editable lead attendee, validates blanks, and submits the edited name', async () => {
+    const user = userEvent.setup()
+    mockedGetEvent.mockResolvedValue(makeEvent())
+    mockedBookEvent.mockRejectedValueOnce(new Error('Network error')).mockResolvedValueOnce({
+      id: 'booking-name', event: makeEvent(), tickets: 1, total_price: '1500.00',
+      status: 'confirmed', booked_at: '2026-12-11T00:00:00Z', cancelled_at: null, can_cancel: true,
+      attendee_name: 'Guest Example',
+    })
+    const auth = {
+      user: { id: 1, email: 'alex@example.com', full_name: 'Alex Example', role: 'user' as const },
+      isAuthenticated: true, isLoading: false, login: vi.fn(), register: vi.fn(), logout: vi.fn(),
+    }
+    renderWithProviders(
+      <AuthContext.Provider value={auth}><Routes><Route path="/events/:id" element={<EventDetailPage />} /></Routes></AuthContext.Provider>,
+      { route: '/events/11111111-1111-1111-1111-111111111111' },
+    )
+    await screen.findByText('Rock Night Live')
+    await user.click(screen.getByRole('button', { name: /book 1 ticket/i }))
+    const dialog = await screen.findByRole('dialog', { name: /confirm booking/i })
+    const name = within(dialog).getByRole('textbox', { name: /lead attendee full name/i })
+    expect(name).toHaveValue('Alex Example')
+    expect(name).toHaveAttribute('autocomplete', 'name')
+    expect(name).toHaveAttribute('maxlength', '150')
+    await user.clear(name)
+    await user.click(within(dialog).getByRole('button', { name: /^book tickets$/i }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/enter the lead attendee/i)
+    expect(mockedBookEvent).not.toHaveBeenCalled()
+    await user.type(name, 'Guest Example')
+    await user.click(within(dialog).getByRole('button', { name: /^book tickets$/i }))
+    expect(await screen.findByText('Network error')).toBeInTheDocument()
+    expect(name).toHaveValue('Guest Example')
+    await user.click(within(dialog).getByRole('button', { name: /^book tickets$/i }))
+    await waitFor(() => expect(mockedBookEvent).toHaveBeenCalledWith(
+      '11111111-1111-1111-1111-111111111111', 1, 'Guest Example',
+    ))
+  })
+
   it('renders the event detail and the ticket picker', async () => {
     mockedGetEvent.mockResolvedValue(makeEvent())
     renderWithProviders(
@@ -90,11 +128,13 @@ describe('EventDetailPage', () => {
     // The modal repeats the total before the API call (the picker also
     // shows it live, so scope the assertion to the dialog).
     expect(within(dialog).getByText(/₹3,000/)).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /lead attendee full name/i }), 'Alex Example')
     await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     await waitFor(() =>
       expect(mockedBookEvent).toHaveBeenCalledWith(
         '11111111-1111-1111-1111-111111111111',
         2,
+        'Alex Example',
       ),
     )
   })
@@ -127,6 +167,7 @@ describe('EventDetailPage', () => {
     await screen.findByText('Rock Night Live')
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
+    await user.type(screen.getByRole('textbox', { name: /lead attendee full name/i }), 'Alex Example')
     await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     // Exactly one announcement surface: the confirmation panel, no toast duplicate.
     expect(
@@ -152,6 +193,7 @@ describe('EventDetailPage', () => {
     await screen.findByText('Rock Night Live')
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
+    await user.type(screen.getByRole('textbox', { name: /lead attendee full name/i }), 'Alex Example')
     await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     expect(mockedBookEvent).toHaveBeenCalledTimes(1)
     // While the request is in flight the Confirm button must be disabled…
@@ -191,6 +233,7 @@ describe('EventDetailPage', () => {
     await screen.findByText('Rock Night Live')
     await user.click(screen.getByRole('button', { name: /increase tickets/i }))
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
+    await user.type(screen.getByRole('textbox', { name: /lead attendee full name/i }), 'Alex Example')
     await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     const confirmation = await screen.findByTestId('booking-confirmation')
     expect(confirmation).toBeInTheDocument()
@@ -289,8 +332,7 @@ describe('EventDetailPage final fix wave', () => {
       { route: '/events/11111111-1111-1111-1111-111111111111' },
     )
     await screen.findByText('Rock Night Live')
-    // The picker keeps its count (2) after a booking, so only the
-    // first booking needs the increase click; the second re-uses 2.
+    // Booking again is deliberate. Returning to the picker keeps its count.
     const book = async (increase: boolean) => {
       if (increase) {
         await user.click(
@@ -298,12 +340,16 @@ describe('EventDetailPage final fix wave', () => {
         )
       }
       await user.click(screen.getByRole('button', { name: /book 2 tickets/i }))
+      await user.type(screen.getByRole('textbox', { name: /lead attendee full name/i }), 'Alex Example')
       await user.click(screen.getByRole('button', { name: /^book tickets$/i }))
     }
     await book(true)
     const firstConfirmation = await screen.findByTestId(
       'booking-confirmation',
     )
+    expect(screen.getByLabelText('Number of tickets')).not.toBeVisible()
+    expect(screen.getByRole('link', { name: 'Manage booking' })).toHaveAttribute('href', '/bookings')
+    await user.click(screen.getByRole('button', { name: 'Book more tickets' }))
     await book(false)
     // A second booking must remount the confirmation (so the draw
     // animation replays), not update the same element in place.

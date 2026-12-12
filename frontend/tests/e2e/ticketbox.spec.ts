@@ -143,6 +143,7 @@ test('4. admin creates event → appears on dashboard', async ({
     await page.getByLabel('Ticket price (₹)').fill('499')
     await page.getByLabel('Seats available').fill('30')
     await page.getByRole('button', { name: 'Create event' }).click()
+    await expect(page).toHaveURL(/\/admin$/)
     await gotoAdminRow(page, code)
 
     // The new event is findable on the dashboard.

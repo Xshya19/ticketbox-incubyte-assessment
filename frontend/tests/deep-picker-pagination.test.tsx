@@ -71,13 +71,13 @@ describe('TicketPicker (deep)', () => {
     const input = screen.getByLabelText(/number of tickets/i)
     fireEvent.change(input, { target: { value: '99' } })
     expect((input as HTMLInputElement).value).toBe('99')
-    expect(screen.getByText('Only 3 seats left')).toBeInTheDocument()
+    expect(screen.getByText('Choose up to 3 tickets.')).toBeInTheDocument()
     fireEvent.blur(input)
     expect((input as HTMLInputElement).value).toBe('3')
     input.focus()
     fireEvent.change(input, { target: { value: '2' } })
     expect((input as HTMLInputElement).value).toBe('2')
-    expect(screen.queryByText('Only 3 seats left')).not.toBeInTheDocument()
+    expect(screen.queryByText('Choose up to 3 tickets.')).not.toBeInTheDocument()
   })
 
   it('at exactly max seats the increase button is disabled and decrease is enabled', async () => {
@@ -128,6 +128,48 @@ describe('TicketPicker (deep)', () => {
     expect(
       screen.getByRole('button', { name: /increase tickets/i }),
     ).toBeDisabled()
+  })
+
+  it('clamps the selected quantity when available inventory drops', async () => {
+    const onConfirm = vi.fn()
+    const initialEvent = makeEvent({ seats_available: 5 })
+    const { rerender } = renderWithProviders(
+      <TicketPicker event={initialEvent} onConfirm={onConfirm} />,
+    )
+    const input = screen.getByLabelText(/number of tickets/i)
+    fireEvent.change(input, { target: { value: '4' } })
+    expect(input).toHaveValue(4)
+
+    rerender(
+      <TicketPicker
+        event={{ ...initialEvent, seats_available: 2 }}
+        onConfirm={onConfirm}
+      />,
+    )
+
+    expect(input).toHaveValue(2)
+    expect(screen.getByRole('button', { name: 'Book 2 tickets' })).toBeEnabled()
+  })
+
+  it('accepts a previously over-limit quantity when inventory increases enough', () => {
+    const initialEvent = makeEvent({ seats_available: 3 })
+    const { rerender } = renderWithProviders(
+      <TicketPicker event={initialEvent} onConfirm={vi.fn()} />,
+    )
+    const input = screen.getByLabelText(/number of tickets/i)
+    fireEvent.change(input, { target: { value: '9' } })
+    expect(screen.getByText('Choose up to 3 tickets.')).toBeInTheDocument()
+
+    rerender(
+      <TicketPicker
+        event={{ ...initialEvent, seats_available: 10 }}
+        onConfirm={vi.fn()}
+      />,
+    )
+
+    expect(input).toHaveValue(9)
+    expect(screen.queryByText('Choose up to 3 tickets.')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Book 9 tickets' })).toBeEnabled()
   })
 })
 

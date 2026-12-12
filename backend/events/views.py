@@ -46,7 +46,9 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
     def create(self, request, *args, **kwargs):
         serializer = EventSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        event = create_event(admin=request.user, **serializer.validated_data)
+        fields = serializer.validated_data
+        fields.pop("expected_seats_available", None)
+        event = create_event(admin=request.user, **fields)
         return Response(EventSerializer(event).data, status=201)
 
     def list(self, request, *args, **kwargs):
@@ -81,6 +83,12 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
     def book(self, request, *args, **kwargs):
         serializer = BookTicketsSerializer(data=request.data)
         if not serializer.is_valid():
+            if "attendee_name" in serializer.errors and "tickets" not in serializer.errors:
+                raise DomainError(
+                    "INVALID_ATTENDEE_NAME",
+                    "Enter an attendee name on one line with at most 150 characters.",
+                    details={"attendee_name": serializer.errors["attendee_name"]},
+                )
             raise DomainError(
                 "INVALID_TICKET_COUNT",
                 "tickets must be an integer of at least 1.",
@@ -89,7 +97,7 @@ class EventViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
         booking = book_tickets(
             user=request.user,
             event_id=self.kwargs["id"],
-            tickets=serializer.validated_data["tickets"],
+            **serializer.validated_data,
         )
         return Response(BookingSerializer(booking).data, status=201)
 

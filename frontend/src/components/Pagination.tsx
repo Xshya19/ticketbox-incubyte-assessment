@@ -27,10 +27,10 @@ export default function Pagination({
         onClick={() => onPageChange(page - 1)}
         disabled={page <= 1}
         aria-label="Previous page"
-        className="inline-flex min-h-11 items-center gap-1.5 border border-control-edge bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+        className="tb-secondary min-w-11 px-3"
       >
         <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" focusable="false" />
-        Previous
+        <span className="max-[410px]:sr-only">Previous</span>
       </button>
       {pageItems.map((item) =>
         typeof item === 'number' ? (
@@ -40,16 +40,12 @@ export default function Pagination({
             onClick={() => onPageChange(item)}
             aria-label={`Page ${item}`}
             aria-current={item === page ? 'page' : undefined}
-            className={`inline-flex min-h-11 min-w-11 items-center justify-center px-3 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
-              item === page
-                ? 'bg-primary text-white'
-                : 'border border-control-edge bg-card text-ink hover:bg-paper'
-            }`}
+            className={`${item === page ? 'tb-primary' : 'tb-secondary'} min-w-11 px-3 ${totalPages > 3 && item !== page ? 'max-sm:hidden' : ''}`}
           >
             {item}
           </button>
         ) : (
-          <span key={item} aria-hidden="true" className="px-1 text-muted">
+          <span key={item} aria-hidden="true" className="hidden px-1 text-muted sm:inline">
             …
           </span>
         ),
@@ -59,9 +55,9 @@ export default function Pagination({
         onClick={() => onPageChange(page + 1)}
         disabled={page >= totalPages}
         aria-label="Next page"
-        className="inline-flex min-h-11 items-center gap-1.5 border border-control-edge bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+        className="tb-secondary min-w-11 px-3"
       >
-        Next
+        <span className="max-[410px]:sr-only">Next</span>
         <ChevronRight size={16} strokeWidth={2} aria-hidden="true" focusable="false" />
       </button>
     </nav>

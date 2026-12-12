@@ -9,7 +9,7 @@ export default function Skeleton({
   label = 'Loading events',
 }: {
   count?: number
-  variant?: 'rows' | 'panel'
+  variant?: 'rows' | 'panel' | 'tickets'
   label?: string
 }) {
   if (variant === 'panel') {
@@ -18,13 +18,31 @@ export default function Skeleton({
         role="status"
         aria-live="polite"
         aria-label={label}
-        className="motion-safe:animate-pulse border border-line bg-card p-6"
+        className="tb-surface motion-safe:animate-pulse p-6"
       >
         <div aria-hidden="true">
           <div className="mb-3 h-8 w-2/3 bg-line" />
           <div className="mb-2 h-4 w-1/2 bg-paper" />
           <div className="h-4 w-1/3 bg-paper" />
         </div>
+      </div>
+    )
+  }
+
+  if (variant === 'tickets') {
+    return (
+      <div role="status" aria-live="polite" aria-label={label} className="grid gap-3 sm:gap-4 md:grid-cols-2">
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i} className="tb-surface tb-ticket motion-safe:animate-pulse" aria-hidden="true">
+            <div className="border-r border-dashed border-line bg-panel" />
+            <div className="space-y-3 px-4 py-5">
+              <div className="h-3 w-16 rounded-sm bg-panel" />
+              <div className="h-6 w-3/4 rounded-sm bg-panel" />
+              <div className="h-4 w-1/2 rounded-sm bg-panel" />
+              <div className="h-11 w-28 rounded-lg bg-panel" />
+            </div>
+          </div>
+        ))}
       </div>
     )
   }
