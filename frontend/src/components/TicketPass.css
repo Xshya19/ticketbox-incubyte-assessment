@@ -96,6 +96,11 @@
 
 /* A print action belongs to one pass, even with multiple disclosures open. */
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 16mm;
+  }
+
   body:has([data-print-ticket]) *:not(:has([data-print-ticket]), [data-print-ticket], [data-print-ticket] *) {
     display: none !important;
   }
@@ -110,11 +115,31 @@
     box-shadow: none !important;
   }
 
+  body:has([data-print-ticket]) {
+    display: grid !important;
+    min-height: 265mm !important;
+    place-items: center;
+  }
+
   [data-print-ticket] {
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr) 50mm;
+    align-items: center;
+    gap: 8mm;
+    width: 100%;
+    max-width: 178mm;
+    min-height: 78mm;
+    margin: auto;
+    padding: 10mm;
     animation: none;
     break-inside: avoid;
     border: 1px solid var(--color-ink);
   }
 
-  [data-print-ticket] .ticket-pass__qr { width: 45mm; }
+  [data-print-ticket] .ticket-pass__qr-zone {
+    min-height: 58mm;
+    padding-left: 8mm;
+  }
+
+  [data-print-ticket] .ticket-pass__qr { width: 42mm; }
 }
