@@ -28,7 +28,7 @@ Create a Neon Free project, add a database, and copy its **pooled** PostgreSQL c
 
    Keep the Neon connection string and Django secret private. Vercel sets its own `VERCEL` environment flag. The build command sets the frontend API and static asset paths for the shared domain.
 
-5. Deploy. On production builds, the build command applies database migrations and creates the documented attendee and organizer reviewer accounts. Vercel's Django integration runs `collectstatic`. Open `/`, `/login`, and `/api/events` when deployment finishes. The unauthenticated API request should return HTTP 401 JSON.
+5. Deploy. On production builds, the build command applies database migrations, creates the documented attendee and organizer reviewer accounts, and seeds 12 sample events. Event seeding preserves existing events and bookings on later deploys. Vercel's Django integration runs `collectstatic`. Open `/`, `/login`, and `/api/events` when deployment finishes. The unauthenticated API request should return HTTP 401 JSON.
 
 Vercel supports Django through its Python runtime and serves collected static files on the CDN. See [Vercel's Django support](https://vercel.com/changelog/zero-configuration-django-support), [Python runtime](https://vercel.com/docs/functions/runtimes/python), and [Hobby plan limits and terms](https://vercel.com/docs/plans/hobby). Hobby is for personal, noncommercial use.
 

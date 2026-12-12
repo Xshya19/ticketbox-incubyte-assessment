@@ -10,7 +10,7 @@
 - **Organizer email:** `organizer@ticketbox.demo`
 - **Organizer password:** `AdA0BorHrD8CAJTDPwbeUCLs`
 
-These shared accounts are for assessment review. Their bookings and event changes are visible to other reviewers and may be reset on a production deployment. Do not use these passwords on other services.
+The demo includes 12 sample events across several categories. These shared accounts and events are for assessment review. Bookings and event changes are visible to other reviewers. Sample events are added idempotently on production deploys. Do not use these passwords on other services.
 
 > TicketBox is an event booking app for the Incubyte TDD Kata. It runs locally with Django, PostgreSQL, React, TypeScript and Tailwind. See the [current design review](docs/frontend-visual-refresh.md), [test results](docs/TEST_REPORT.md), and [screenshots](#screenshots).
 
