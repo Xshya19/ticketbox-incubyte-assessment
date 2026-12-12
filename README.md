@@ -3,6 +3,11 @@
 > [!IMPORTANT]
 > [**Open the live TicketBox demo**](https://ticketbox-incubyte-assessment.vercel.app/)
 
+**Reviewer access**
+
+- **Attendee:** Open the demo, choose **Create account**, and register with your email and a password you choose.
+- **Organizer:** No production admin account is preconfigured. Admin access is granted to a registered account by the project owner.
+
 > TicketBox is an event booking app for the Incubyte TDD Kata. It runs locally with Django, PostgreSQL, React, TypeScript and Tailwind. See the [current design review](docs/frontend-visual-refresh.md), [test results](docs/TEST_REPORT.md), and [screenshots](#screenshots).
 
 ## What this is
