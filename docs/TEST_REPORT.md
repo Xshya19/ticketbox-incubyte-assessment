@@ -4,7 +4,7 @@
 
 Verified the current frontend pass on 12 December 2026 UTC with PostgreSQL and system Chromium. Browser tests ran from an isolated source copy with a fresh `npm ci` install. The Django suite used the project virtual environment. All test data came from disposable databases and synthetic accounts.
 
-Submission commit: `b9d274bb662a3c69017ddba5f469c9f2475f5288`. The bundle is generated from this commit.
+Application and test commit: `b9d274bb662a3c69017ddba5f469c9f2475f5288`. The final bundle contains this commit and the following release-document update.
 
 | Suite | Passed | Coverage or scope |
 | --- | ---: | --- |
@@ -48,7 +48,7 @@ The rendered review also covered keyboard disclosure, focus after confirmation, 
 
 These checks cover local Chromium, Firefox ESR and PostgreSQL. A software decoder confirmed that the QR references match the selected bookings. Physical scanners, simultaneous refresh rotation in separate tabs, human screen-reader use, remote CI and production hosting require separate verification. Staff lookup reads booking status and party details.
 
-The refreshed Git bundle must be generated from the final commit. The assessment file timestamp is about an hour before the initial repository commit. The original invitation timestamp and exact submission URL are not in the files here. The assessment's original AI history requirement remains open for several sessions. [Assessment audit](assessment-audit.md), [conversation provenance](../prompts/provenance/README.md).
+The Git bundle includes the final commit and verifies locally. The stored assessment PDF timestamp precedes the initial repository commit by about an hour. The original invitation timestamp and exact submission URL are unavailable here. The strict transcript requirement remains open for several AI sessions. [Assessment audit](assessment-audit.md), [conversation provenance](../prompts/provenance/README.md).
 
 ## Previous committed release
 

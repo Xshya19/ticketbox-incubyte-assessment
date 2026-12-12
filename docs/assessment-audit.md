@@ -16,7 +16,7 @@ The four-page assessment calls for a full-stack ticket booking system, a Git his
 | Red, Green, Refactor | The Git history contains separate test and implementation commits for booking and cancellation. Recent focused tests cover demo startup persistence, booking totals, session changes, deadlines and pagination. See the [test report](TEST_REPORT.md). |
 | Readiness evidence | Local setup, API reference, screenshots, test report, and AI usage disclosure are in the [README](../README.md). Deployment is optional. Hosting configuration is included for a preview. |
 | Native AI histories or public shares | **Open.** The available Codex records preserve visible conversation text in derived Markdown. Eight earlier Muse records explicitly disclose reconstruction. Other early records have unverified completeness. See [conversation provenance](../prompts/provenance/README.md) for what was found and what native evidence is still needed. |
-| Final packaging | **Open.** The existing bundle verifies at the previous committed snapshot. The latest implementation and checks are recorded in the [working checkout test report](TEST_REPORT.md), pending a refreshed submission package. |
+| Final packaging | **Locally verified.** The final source, tests, screenshots and documentation are committed. The current Git bundle verifies and points to the final `main` revision. Use the upload link from the assessment invitation. |
 
 ## Release decisions
 
@@ -34,4 +34,4 @@ The four-page assessment calls for a full-stack ticket booking system, a Git his
 | Assessment, inventory, cutoff and session review | GPT‑6.2 Sol | Tie each finding to a requirement and file. Reproduce a separate regression with a controlled state, fix the cause, and verify the affected suite and shared state. |
 | Evidence and packaging | GPT‑6 Luna or GPT‑6.2 Sol according to the task | Capture the real UI with synthetic accounts, report measured results, retain provenance, and verify that the bundle advertises the final canonical commit. |
 
-Use the [finalization plan](superpowers/plans/2026-12-11-ticketbox-finalization.md) to repeat the release work after any code change. Refresh the conversation evidence and regenerate the bundle after adding any recovered original histories.
+The [test report](TEST_REPORT.md) records the final commit and the remaining conversation-history gap.
