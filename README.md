@@ -24,11 +24,11 @@ Attendees can register, browse and filter events, book tickets and cancel before
 | Layer | Technology |
 |---|---|
 | Backend | Python, Django 5.2.20, Django REST Framework 3.18.2, SimpleJWT 5.5.1 |
-| Database | PostgreSQL (Docker Compose and CI use 16, local release checks ran on 18.7) |
+| Database | PostgreSQL 16 in Docker Compose and CI; PostgreSQL 18.7 used for local checks; Neon configured for a hosted preview |
 | Frontend | React 19.3.1, TypeScript 5.8.3, Vite 6.4.6, Tailwind CSS 4.3.5, TanStack Query 5, React Router 7, Axios |
 | Testing | pytest 9.1.1, Vitest 5.1.2, Testing Library, Playwright 1.65.2 |
 | Quality | Ruff, mypy (with django-stubs), ESLint, TypeScript strict build |
-| Deployment | Render (backend + PostgreSQL, `render.yaml`) + Vercel (frontend, `frontend/vercel.json`) — prepared, not yet deployed |
+| Deployment | Render (Django API), Neon (PostgreSQL), and Vercel (frontend) — prepared for a hosted review, not deployed |
 
 ## Project structure
 
@@ -43,7 +43,7 @@ ticketbox/
 ├── .github/workflows/ci.yml   # backend + frontend + e2e jobs (runs on first push)
 ├── docs/
 │   ├── TEST_REPORT.md         # test report regenerated from a real run
-│   ├── deploy.md              # ordered Render + Vercel deploy steps
+│   ├── deploy.md              # ordered Neon + Render + Vercel deployment steps
 │   ├── plan.md                # original implementation plan
 │   ├── assessment-audit.md    # brief-to-code coverage and submission status
 │   ├── design-and-skill-audit.md
@@ -76,7 +76,7 @@ ticketbox/
 ### Prerequisites
 
 - Python 3.12 or later, Node.js 24 with npm, and PostgreSQL 16 or later. Docker can provide PostgreSQL.
-- No other services are needed. The backend runs on `http://localhost:8000`, the frontend on `http://localhost:5173`.
+- No other services are needed for local use. The backend runs on `http://localhost:8000`, the frontend on `http://localhost:5173`.
 
 ### Quick start on Linux
 
@@ -122,7 +122,7 @@ npm run dev        # Vite dev server on http://localhost:5173
 
 No frontend `.env` file is needed locally: `VITE_API_URL` defaults to `http://localhost:8000/api`. To point at a different API, create `frontend/.env` with `VITE_API_URL=<api-base>/api`.
 
-Open `http://localhost:5173`, register an account, and book tickets. Or log in as the demo admin (`admin@ticketbox.dev` / `Admin@123`) to see the Admin page.
+Open `http://localhost:5173` and register an attendee account to try searching, booking and cancellation. The development-only admin account (`admin@ticketbox.dev` / `Admin@123`) is created only by the local seed command.
 
 ### Environment variables
 
@@ -131,7 +131,7 @@ Open `http://localhost:5173`, register an account, and book tickets. Or log in a
 | `SECRET_KEY` | In production | Generate with `openssl rand -hex 32` | With `DEBUG=False`, Django rejects missing, blank, and known development keys. |
 | `DEBUG` | No (defaults `True`) | `True` | Set `False` in production (Render does this in `render.yaml`). |
 | `ALLOWED_HOSTS` | No (defaults `localhost,127.0.0.1`) | `localhost,127.0.0.1` | Comma-separated. Set to the Render hostname in production. |
-| `DATABASE_URL` | No (defaults to local Postgres) | `postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox` | Same URL shape locally, in CI and in production (Render supplies it from its database). |
+| `DATABASE_URL` | No (defaults to local Postgres) | `postgres://ticketbox:ticketbox_dev@localhost:5432/ticketbox` | In hosting, set the encrypted Neon connection string in the Render service. |
 | `TICKETBOX_TEST_DB` | No | `ticketbox_test` | A distinct throwaway name isolates a test run. |
 | `VITE_API_URL` | No (defaults `http://localhost:8000/api`) | `http://localhost:8000/api` | Frontend only. Production value is the Render service URL + `/api`. |
 | `CORS_ALLOWED_ORIGINS` | No (defaults `http://localhost:5173,http://127.0.0.1:5173`) | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated. Add the Vercel origin in production (see `docs/deploy.md` step 4). |
@@ -265,7 +265,7 @@ Captured from the running app with seeded events and synthetic accounts in a dis
 
 ## Deployment
 
-The optional Render and Vercel preview has configuration and an [operator setup guide](docs/deploy.md). The app and checks ran locally. GitHub Actions is configured and awaiting its first run on a remote.
+An optional hosted review setup pairs Vercel, Render and Neon. The project contains a Render Blueprint and Vercel configuration. Follow the [deployment guide](docs/deploy.md) to connect your service accounts and persistent free-tier Neon database. **No live deployment is configured yet.** The free services can sleep, pause or change limits. Check them before the judging window.
 
 ## My AI Usage
 

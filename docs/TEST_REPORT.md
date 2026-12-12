@@ -48,7 +48,7 @@ The rendered review also covered keyboard disclosure, focus after confirmation, 
 
 These checks cover local Chromium, Firefox ESR and PostgreSQL. A software decoder confirmed that the QR references match the selected bookings. Physical scanners, simultaneous refresh rotation in separate tabs, human screen-reader use, remote CI and production hosting require separate verification. Staff lookup reads booking status and party details.
 
-The Git bundle includes the final commit and verifies locally. The stored assessment PDF timestamp precedes the initial repository commit by about an hour. The original invitation timestamp and exact submission URL are unavailable here. The strict transcript requirement remains open for several AI sessions. [Assessment audit](assessment-audit.md), [conversation provenance](../prompts/provenance/README.md).
+The Git bundle includes the final commit and verifies locally. The stored assessment PDF timestamp precedes the initial repository commit by about an hour. The original invitation timestamp and exact submission URL are unavailable here. Original AI transcript exports remain incomplete for several earlier sessions. [Assessment audit](assessment-audit.md), [conversation provenance](../prompts/provenance/README.md).
 
 ## Previous committed release
 

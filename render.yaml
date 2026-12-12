@@ -4,9 +4,8 @@
 # nothing production-specific is hard-coded here.
 #
 # Services: one Python web service (Gunicorn, `backend/` as root dir)
-# plus one PostgreSQL 16 database. The build command runs migrations.
-# See docs/deploy.md for provisioning an operator account and adding
-# event fixtures through TicketBox. The service runs with DEBUG=False.
+# using an externally provisioned Neon PostgreSQL database.
+# See docs/deploy.md for Neon setup and free-tier trade-offs.
 
 services:
   - type: web
@@ -18,9 +17,7 @@ services:
     startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: ticketbox-db
-          property: connectionString
+        sync: false
       # Render prompts for a value on first deploy (never synced from
       # this file): generate a long random string, e.g.
       # `openssl rand -hex 32`.
@@ -40,11 +37,3 @@ services:
         sync: false
       - key: SEED_DEMO
         value: "false"
-
-databases:
-  - name: ticketbox-db
-    databaseName: ticketbox
-    user: ticketbox
-    plan: free
-    postgresMajorVersion: "16"
-    ipAllowList: []
